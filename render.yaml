@@ -20,4 +20,4 @@ services:
       - { key: BLIND_INDEX_KEY, generateValue: true }
       - { key: TOKEN_SIGNING_KEY, generateValue: true }
       - { key: ADMIN_EMAIL, value: owner@example.com }   # change me
-      - { key: ADMIN_PASSWORD, sync: false }              # you type it in the Render dashboard
+      - { key: ADMIN_PASSWORD, generateValue: true }      # random; read it in Render > Environment, then change it in the app
