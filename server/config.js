@@ -53,7 +53,7 @@ module.exports = {
   ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'owner@example.com',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
   SMTP_URL: process.env.SMTP_URL || '',
-  MAIL_FROM: process.env.MAIL_FROM || 'Maison Oud <hello@example.com>',
+  MAIL_FROM: process.env.MAIL_FROM || 'Ceylon Dusk <hello@example.com>',
   TWILIO_SID: process.env.TWILIO_SID || '',
   TWILIO_TOKEN: process.env.TWILIO_TOKEN || '',
   TWILIO_FROM: process.env.TWILIO_FROM || '',

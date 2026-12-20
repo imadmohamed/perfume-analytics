@@ -20,6 +20,7 @@ const PUB = path.join(cfg.ROOT, 'public');
 function base() {
   const app = express();
   app.disable('x-powered-by');
+  app.use('/brand', express.static(path.join(PUB, 'brand'), { maxAge: '7d', index: false }));
   app.set('trust proxy', cfg.TRUST_PROXY === '1' ? 1 : cfg.TRUST_PROXY);
   app.use(cookieParser());
   app.use((req, res, next) => {

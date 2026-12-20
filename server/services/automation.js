@@ -49,7 +49,7 @@ function ownersFor(customerId) {
 }
 function baseVars(c) {
   const first = (C.decrypt(c.name_enc) || '').split(' ')[0] || 'there';
-  return { first_name: first, shop_name: 'Maison Oud', shop_url: `${origin()}/?utm_source=crm&utm_medium=email&utm_campaign=retention`, unsubscribe_url: `${origin()}/api/store/unsubscribe?t=${c.unsub_token}` };
+  return { first_name: first, shop_name: 'Ceylon Dusk', shop_url: `${origin()}/?utm_source=crm&utm_medium=email&utm_campaign=retention`, unsubscribe_url: `${origin()}/api/store/unsubscribe?t=${c.unsub_token}` };
 }
 
 function enqueue({ customerId = null, channel, kind, subject, body, ref = null, dedupeKey, campaignId = null, scheduledAt = Date.now() }) {
@@ -82,7 +82,7 @@ function onRestock(productId) {
     // A back-in-stock request is something the person asked for (one-off service notice). For SMS/WhatsApp we still need that channel's opt-in.
     if (ch !== 'email' && !(c && contactOf(c, ch))) continue;
     const t = template('back_in_stock', ch); if (!t) continue;
-    const v = { first_name: c ? baseVars(c).first_name : 'there', shop_name: 'Maison Oud', product_name: p.name, product_url: `${origin()}/product/${p.id}?utm_source=crm&utm_medium=${ch}&utm_campaign=back_in_stock` };
+    const v = { first_name: c ? baseVars(c).first_name : 'there', shop_name: 'Ceylon Dusk', product_name: p.name, product_url: `${origin()}/product/${p.id}?utm_source=crm&utm_medium=${ch}&utm_campaign=back_in_stock` };
     if (enqueue({ customerId: s.customer_id, channel: ch, kind: 'back_in_stock', ref: 'bis:' + s.id, subject: render(t.subject, v), body: render(t.body, v) + (ch === 'email' ? '\n\n(You asked us to notify you once. No further emails will be sent from this request.)' : ''), dedupeKey: `bis:${s.id}` })) n++;
     db.run('UPDATE back_in_stock SET notified_at=? WHERE id=?', Date.now(), s.id);
   }

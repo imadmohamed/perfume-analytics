@@ -64,7 +64,7 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- charts (Chart.js) ----------
-const COLORS = ['#2f5d8a', '#c27c0e', '#3b8a6a', '#8a4f7d', '#b5483a', '#5b8fb9', '#8c8f3a', '#7a7f8a'];
+const COLORS = ['#03A0CD', '#EB0474', '#1C5F6D', '#F2A100', '#7A4FBF', '#5BC0DE', '#8c8f3a', '#7a8a90'];
 function chart(id, cfg) {
   const el = document.getElementById(id); if (!el) return;
   Chart.defaults.font.family = 'system-ui'; Chart.defaults.color = '#5b606b';

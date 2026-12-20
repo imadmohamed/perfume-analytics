@@ -1,4 +1,4 @@
-/*! Maison Oud first-party analytics SDK
+/*! Ceylon Dusk first-party analytics SDK
  *  - Nothing optional runs before the visitor chooses (GPC respected, "reject all" is as prominent as "accept all").
  *  - Anonymous visitor / session ids are issued by OUR server as first-party cookies, never derived from fingerprinting.
  *  - Third-party pixels (GA4/GTM/Ads/Meta/TikTok/Clarity) are only loaded for the categories the visitor accepted.
@@ -33,10 +33,10 @@
   // ---------------------------------------------------------------- consent UI
   var CSS = '#pa-consent{position:fixed;z-index:2147483000;left:16px;bottom:16px;max-width:430px;background:#fff;color:#1d1d1f;border:1px solid #d9d4c8;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.18);padding:18px;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}' +
     '#pa-consent h2{font-size:16px;margin:0 0 6px}#pa-consent p{margin:0 0 12px;color:#444}#pa-consent .pa-row{display:flex;gap:8px;flex-wrap:wrap}' +
-    '#pa-consent button{flex:1;min-width:110px;padding:10px 12px;border-radius:8px;border:1px solid #1d1d1f;background:#fff;color:#1d1d1f;font:600 14px system-ui;cursor:pointer}' +
-    '#pa-consent button.pa-primary{background:#1d1d1f;color:#fff}#pa-consent button:focus-visible{outline:3px solid #b48a2c;outline-offset:2px}' +
+    '#pa-consent button{flex:1;min-width:110px;padding:10px 12px;border-radius:8px;border:1px solid #1C5F6D;background:#fff;color:#1C5F6D;font:600 14px system-ui;cursor:pointer}' +
+    '#pa-consent button.pa-primary{background:#EB0474;border-color:#EB0474;color:#fff}#pa-consent button.pa-teal{background:#1C5F6D;border-color:#1C5F6D}#pa-consent button:focus-visible{outline:3px solid #03A0CD;outline-offset:2px}' +
     '#pa-consent .pa-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eee}#pa-consent .pa-opt input{margin-top:3px;width:18px;height:18px}' +
-    '#pa-consent .pa-opt b{display:block}#pa-consent .pa-opt span{color:#555;font-size:13px}#pa-consent a{color:#7a5a12}#pa-consent .pa-note{font-size:12px;color:#666;margin-top:8px}';
+    '#pa-consent .pa-opt b{display:block}#pa-consent .pa-opt span{color:#555;font-size:13px}#pa-consent a{color:#1C5F6D}#pa-consent .pa-note{font-size:12px;color:#666;margin-top:8px}';
   var CATS = [
     ['analytics', 'Analytics', 'Anonymous first-party statistics: pages, time on site, clicks, scroll depth, where visitors come from. Also Google Analytics if enabled.'],
     ['recording', 'Session recordings', 'Replays of how you use the site to find usability problems. All typed text is masked; payment and account pages are never recorded.'],
@@ -56,10 +56,10 @@
         html += '<label class="pa-opt"><input type="checkbox" data-cat="' + c[0] + '"' + (cur[c[0]] && !disabled ? ' checked' : '') + (disabled ? ' disabled' : '') + '><div><b>' + c[1] + (disabled ? ' (off: Global Privacy Control detected)' : '') + '</b><span>' + c[2] + '</span></div></label>';
       });
       html += '<div class="pa-opt"><input type="checkbox" checked disabled><div><b>Strictly necessary</b><span>Basket, sign-in and remembering this choice. Always on.</span></div></div>';
-      html += '<div class="pa-row" style="margin-top:10px"><button data-act="save" class="pa-primary">Save choices</button><button data-act="reject">Reject all</button></div>';
+      html += '<div class="pa-row" style="margin-top:10px"><button data-act="save" class="pa-primary">Save choices</button><button data-act="reject" class="pa-primary pa-teal">Reject all</button></div>';
       if (consent) html += '<div class="pa-row" style="margin-top:8px"><button data-act="forget">Delete my analytics data</button></div>';
     } else {
-      html += '<div class="pa-row"><button data-act="reject">Reject all</button><button data-act="detail">Choose</button><button data-act="accept" class="pa-primary">Accept all</button></div>';
+      html += '<div class="pa-row"><button data-act="reject" class="pa-primary pa-teal">Reject all</button><button data-act="detail">Choose</button><button data-act="accept" class="pa-primary">Accept all</button></div>';
     }
     html += '<div class="pa-note">You can change this at any time from “Privacy settings” in the footer.</div>';
     box.innerHTML = html;

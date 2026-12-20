@@ -1,7 +1,7 @@
 # Visitor Analytics, Behaviour Tracking & CRM — perfume store
 
 A working reference implementation: a demo storefront, a tracking SDK, a CRM, marketing automation and a separate admin dashboard, all on one backend and one database.
-**It is not wired to your real store.** No store or admin code was available, so a demo store ("Maison Oud", fictional products) is included to prove the system end to end. Section 6 shows how to connect your own store.
+**It is not wired to your real store.** No store or admin code was available, so a demo store ("Ceylon Dusk", fictional products) is included to prove the system end to end. Section 6 shows how to connect your own store.
 
 ## 1. Run it
 ```

@@ -27,13 +27,13 @@ function layout(active) {
   const on = (h) => (here === h ? ' class="on"' : '');
   document.body.insertAdjacentHTML('afterbegin', `<header class="top"><div class="in">
     <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">${ICON.menu}</button>
-    <a class="logo" href="/" data-pa-id="logo">Maison Oud</a>
+    <a class="logo" href="/" data-pa-id="logo" aria-label="Ceylon Dusk home"><img src="/brand/logo-wordmark.png" alt="Ceylon Dusk" width="182" height="40"></a>
     <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/?family=Oud"${on('/?family=Oud')} data-pa-id="nav-oud">Oud</a><a href="/?category=Gift%20Sets" data-pa-id="nav-gifts">Gifts</a></nav>
     <div class="icons"><button id="searchbtn" aria-label="Search" aria-expanded="false" data-pa-id="nav-search">${ICON.search}</button>
       <a href="/account" aria-label="Account" data-pa-id="nav-account">${ICON.user}</a><a class="hide-m" href="/wishlist" aria-label="Wishlist" data-pa-id="nav-wishlist">${ICON.heart}</a>
       <a href="/cart" aria-label="Bag" data-pa-id="nav-bag">${ICON.bag}<span class="bagcount" id="bagcount" data-n="0">0</span></a></div>
     <form class="search" action="/" method="get" role="search"><input name="q" placeholder="Search perfumes, notes" aria-label="Search" required autocomplete="off"><input type="hidden" name="s" value="1"><button class="btn" type="submit">Search</button></form></div></header>`);
-  document.body.insertAdjacentHTML('beforeend', `<footer><span>© Maison Oud · Demo storefront</span><span><a onclick="PA.openPreferences()" role="button" tabindex="0" data-pa-id="privacy-settings">Privacy settings</a> &nbsp;·&nbsp; <a href="/account#privacy">Your data</a></span></footer>`);
+  document.body.insertAdjacentHTML('beforeend', `<footer><span class="flogo"><span>© Ceylon Dusk</span><span class="tagline">Where Arabian scents meet Sri Lankan cinnamon</span></span><span><a onclick="PA.openPreferences()" role="button" tabindex="0" data-pa-id="privacy-settings">Privacy settings</a> &nbsp;·&nbsp; <a href="/account#privacy">Your data</a></span></footer>`);
   const sf = $('header.top form.search'), sb = $('#searchbtn');
   sb.onclick = () => { const o = sf.classList.toggle('open'); sb.setAttribute('aria-expanded', o); if (o) sf.q.focus(); };
   $('#burger').onclick = () => { const o = $('#mainnav').classList.toggle('open'); $('#burger').setAttribute('aria-expanded', o); };
