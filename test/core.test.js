@@ -221,3 +221,13 @@ test('multiple pictures: upload is validated, gallery is stored in order, upload
   const plain = await owner.post('/api/admin/products', { name: 'No Pics', brand: 'B', price: 1 });
   assert.deepEqual((await new Client().get('/api/store/products/' + plain.json.id)).json.product.images, ['/img/' + plain.json.id + '.svg']);
 });
+
+test('shop can be filtered by brand and brand browsing feeds interest', async () => {
+  const c = new Client(); await c.consent(ALL);
+  const all = (await c.get('/api/store/products')).json.products, brands = (await c.get('/api/store/facets')).json.brands;
+  assert.ok(brands.length >= 2);
+  const only = (await c.get('/api/store/products?brand=' + encodeURIComponent(brands[0]))).json.products;
+  assert.ok(only.length > 0 && only.length < all.length && only.every((p) => p.brand === brands[0]));
+  await c.collect([pv('/'), { t: 'ev', name: 'view_item_list', path: '/', props: { list: 'filter', brand: brands[0] } }]);
+  assert.ok(count("SELECT COUNT(*) n FROM affinities WHERE dim='brand' AND key=? AND owner_id=?", brands[0], c.jar.pa_vid) >= 1);
+});

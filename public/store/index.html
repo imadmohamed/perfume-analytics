@@ -16,12 +16,12 @@
 <script>
 layout();
 const qs = new URLSearchParams(location.search);
-const f = { q: qs.get('q') || '', family: qs.get('family') || '', category: qs.get('category') || '', sort: '' };
+const f = { q: qs.get('q') || '', family: qs.get('family') || '', category: qs.get('category') || '', brand: qs.get('brand') || '', sort: '' };
 let logSearch = qs.get('s') === '1', facets = null;
 const SORTS = [['', 'Name'], ['price_asc', 'Price: low to high'], ['price_desc', 'Price: high to low']];
 function renderSide() {
   const grp = (key, title, list) => `<div class="grp ${f[key] ? 'open' : ''}"><button aria-expanded="${!!f[key]}">${title}</button><div class="opts"><a data-k="${key}" data-v="" class="${f[key] ? '' : 'on'}">All</a>${list.map((x) => `<a data-k="${key}" data-v="${esc(x)}" class="${f[key] === x ? 'on' : ''}">${esc(x)}</a>`).join('')}</div></div>`;
-  $('#side').innerHTML = grp('category', 'Perfume', facets.categories) + grp('family', 'Fragrance family', facets.families);
+  $('#side').innerHTML = grp('category', 'Perfume', facets.categories) + grp('brand', 'Brand', facets.brands) + grp('family', 'Fragrance family', facets.families);
 }
 function renderSort() {
   $('#sortmenu').innerHTML = SORTS.map(([v, l]) => `<a data-v="${v}" class="${f.sort === v ? 'on' : ''}">${l}</a>`).join('');
@@ -42,16 +42,16 @@ document.addEventListener('click', (e) => {
   if (rec.items.length) { $('#reco-wrap').hidden = false; $('#reco-title').textContent = rec.personalised ? 'Picked for you' : 'Popular right now'; $('#reco').innerHTML = rec.items.map(card).join(''); }
 })();
 async function load(isFilter) {
-  const p = new URLSearchParams(); for (const k of ['q', 'family', 'category', 'sort']) if (f[k]) p.set(k, f[k]);
+  const p = new URLSearchParams(); for (const k of ['q', 'family', 'category', 'brand', 'sort']) if (f[k]) p.set(k, f[k]);
   if (logSearch && f.q) { p.set('log', '1'); }
   const r = await api('/products?' + p);
   if (logSearch && f.q) { fire(r.event); logSearch = false; history.replaceState(null, '', '/?q=' + encodeURIComponent(f.q)); }
-  if (isFilter && window.PA) PA.track('view_item_list', { list: 'filter', family: f.family || undefined, category: f.category || undefined });
-  $('#list-title').textContent = f.q ? `Results for “${f.q}” · ${r.products.length}` : f.family ? `${f.family} · ${r.products.length}` : f.category ? `${f.category} · ${r.products.length}` : `All perfumes · ${r.products.length}`;
-  const intro = !f.q && !f.family && !f.category ? `<div class="introtile"><span>Maison Oud's perfume collection spans oud, amber, fresh florals and bright citrus. Browse by family or search by note.</span></div>` : '';
+  if (isFilter && window.PA) PA.track('view_item_list', { list: 'filter', family: f.family || undefined, category: f.category || undefined, brand: f.brand || undefined });
+  $('#list-title').textContent = f.q ? `Results for “${f.q}” · ${r.products.length}` : f.brand ? `${f.brand} · ${r.products.length}` : f.family ? `${f.family} · ${r.products.length}` : f.category ? `${f.category} · ${r.products.length}` : `All perfumes · ${r.products.length}`;
+  const intro = !f.q && !f.family && !f.category && !f.brand ? `<div class="introtile"><span>Maison Oud's perfume collection spans oud, amber, fresh florals and bright citrus. Browse by family or search by note.</span></div>` : '';
   const items = r.products.map(card); if (intro && items.length > 2) items.splice(2, 0, intro); else if (intro) items.push(intro);
   $('#grid').innerHTML = items.join(''); $('#empty').hidden = r.products.length > 0;
-  if (!isFilter && window.PA && (f.family || f.category) && !load.once) { load.once = 1; PA.onReady(() => PA.track('view_item_list', { list: 'landing', family: f.family || undefined, category: f.category || undefined })); }
+  if (!isFilter && window.PA && (f.family || f.category || f.brand) && !load.once) { load.once = 1; PA.onReady(() => PA.track('view_item_list', { list: 'landing', family: f.family || undefined, category: f.category || undefined, brand: f.brand || undefined })); }
 }
 </script>
 <script src="/tracker.js" defer></script>

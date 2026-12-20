@@ -12,7 +12,7 @@ layout(); const pid = location.pathname.split('/').pop();
   const p = r.product; document.title = p.name + ' · Maison Oud';
   const pyr = (t, a) => !a.length ? '' : `<div><b>${t}</b>${a.map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>`;
   $('#view').innerHTML = `${gallery(p)}
-   <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px">${esc(p.brand)} · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>
+   <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px"><a href="/?brand=${encodeURIComponent(p.brand)}" style="text-decoration:none" data-pa-id="brand-link">${esc(p.brand)}</a> · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>
    <p><span class="tag">${esc(p.family)} family</span><span class="tag">${esc(p.size_ml)} ml</span>${p.in_stock ? (p.stock < 10 ? `<span class="tag">Only ${p.stock} left</span>` : '') : '<span class="tag out">Sold out</span>'}</p>
    <p>${esc(p.description)}</p>${p.notes.top.length + p.notes.heart.length + p.notes.base.length ? `<div class="pyr">${pyr('Top', p.notes.top)}${pyr('Heart', p.notes.heart)}${pyr('Base', p.notes.base)}</div>` : ''}
    <p style="font:400 18px var(--mono);letter-spacing:.06em;margin:22px 0">${money(p.price, p.currency)}</p>

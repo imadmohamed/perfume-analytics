@@ -100,7 +100,7 @@ function recordEvent(ctx, { name, eventId, path, productId, props, origin = 'cli
   const owners = [['v', visitor.id]]; if (visitor.customer_id && visitor.consent_personalisation) owners.push(['c', visitor.customer_id]);
   let kw = null;
   if (name === 'search') kw = scoring.keywordAffinities(props?.query);
-  else if (name === 'view_item_list') kw = [['category', props?.category], ['family', props?.family]].filter((x) => x[1]);
+  else if (name === 'view_item_list') kw = [['category', props?.category], ['family', props?.family], ['brand', props?.brand]].filter((x) => typeof x[1] === 'string' && x[1]);
   scoring.apply(owners, name, { productId, keywords: kw });
   integrations.enqueueFromEvent({ name, eventId: eid, path, props, visitor, session, productId, req: ctx.reqInfo });
   return { event_id: eid, duplicate: false };
