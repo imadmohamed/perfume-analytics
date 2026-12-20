@@ -222,6 +222,20 @@ test('multiple pictures: upload is validated, gallery is stored in order, upload
   assert.deepEqual((await new Client().get('/api/store/products/' + plain.json.id)).json.product.images, ['/img/' + plain.json.id + '.svg']);
 });
 
+test('admin can delete a product; carts and wishlists are cleaned, RBAC enforced', async () => {
+  const owner = await H.admin();
+  const add = await owner.post('/api/admin/products', { name: 'Delete Me', brand: 'B', price: 10, stock: 3 });
+  const id = add.json.id;
+  const c = new Client(); await c.consent(ALL);
+  assert.equal((await c.post('/api/store/cart/items', { product_id: id, qty: 1 })).status, 200);
+  const an = await H.admin('analyst@example.com', 'analyst-password-1');
+  assert.equal((await an.del('/api/admin/products/' + id)).status, 403);
+  assert.equal((await owner.del('/api/admin/products/' + id)).status, 200);
+  assert.equal((await new Client().get('/api/store/products/' + id)).status, 404);
+  assert.equal(db.get('SELECT COUNT(*) n FROM cart_items WHERE product_id=?', id).n, 0);
+  assert.equal((await owner.del('/api/admin/products/' + id)).status, 404);
+});
+
 test('shop can be filtered by brand and brand browsing feeds interest', async () => {
   const c = new Client(); await c.consent(ALL);
   const all = (await c.get('/api/store/products')).json.products, brands = (await c.get('/api/store/facets')).json.brands;

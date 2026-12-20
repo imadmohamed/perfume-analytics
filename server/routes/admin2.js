@@ -205,6 +205,17 @@ r.post('/products', P('inventory.manage'), h((req, res) => {
     id, f.sku || id.toUpperCase(), f.name, f.brand, f.category || 'Unisex', f.gender || 'Unisex', f.family || 'Woody', f.top_notes || '[]', f.heart_notes || '[]', f.base_notes || '[]', f.price, S.get('currency'), f.size_ml, f.stock, f.hue, f.description || '', f.active, Date.now(), f.image_url, f.images);
   A.audit(req.admin, 'create_product', id, { name: f.name, price: f.price, stock: f.stock }); res.json({ ok: true, id });
 }));
+r.delete('/products/:id', P('inventory.manage'), h((req, res) => {
+  const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
+  // past orders keep their own copy of name/price (order_items), and analytics events stay as history.
+  // Only live references are removed so nobody can keep a deleted product in a bag, wishlist or restock list.
+  const sold = db.get('SELECT COALESCE(SUM(qty),0) n FROM order_items WHERE product_id=?', p.id).n;
+  db.run('DELETE FROM cart_items WHERE product_id=?', p.id);
+  db.run('DELETE FROM wishlist WHERE product_id=?', p.id);
+  db.run('DELETE FROM back_in_stock WHERE product_id=?', p.id);
+  db.run('DELETE FROM products WHERE id=?', p.id);
+  A.audit(req.admin, 'delete_product', p.id, { name: p.name, units_sold: sold }); res.json({ ok: true, kept_order_history: sold > 0 });
+}));
 r.put('/products/:id', P('inventory.manage'), h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
   const f = productFields(req.body || {}, p);
