@@ -30,20 +30,41 @@ PAGES.carts = { title: 'Abandoned Carts', render: dated(async (el, _a, r, rerun)
 
 // ================= Products & stock =================
 async function productForm(id, done) {
-  const p = id ? await api('/products/' + encodeURIComponent(id)) : { name: '', brand: '', category: '', gender: 'Unisex', family: '', price: '', stock: 0, size_ml: 50, hue: 30, description: '', top_notes: '', heart_notes: '', base_notes: '', image_url: '', active: 1 };
+  const p = id ? await api('/products/' + encodeURIComponent(id)) : { name: '', brand: '', category: '', gender: 'Unisex', family: '', price: '', stock: 0, size_ml: 50, hue: 30, description: '', top_notes: '', heart_notes: '', base_notes: '', images: [], active: 1 };
   const F = (k, l, type = 'text', hint = '') => `<label>${l}<input data-f="${k}" type="${type}" ${type === 'number' ? 'step="any" min="0"' : ''} value="${esc(p[k] ?? '')}">${hint ? `<small class="muted">${hint}</small>` : ''}</label>`;
   openDrawer(`<h2>${id ? 'Edit product' : 'Add product'}</h2>
     <div class="form-grid">${F('name', 'Name *')}${F('brand', 'Brand *')}${F('price', 'Price *', 'number')}${F('stock', 'Stock (units)', 'number')}${F('size_ml', 'Size (ml)', 'number')}
     <label>Gender<select data-f="gender">${['Unisex', 'Women', 'Men'].map((g) => `<option ${p.gender === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
     ${F('category', 'Category', 'text', 'e.g. Women, Men, Oud & Attar, Niche')}${F('family', 'Fragrance family', 'text', 'e.g. Oud, Floral, Citrus, Woody, Amber')}
     ${F('top_notes', 'Top notes', 'text', 'comma separated')}${F('heart_notes', 'Heart notes', 'text', 'comma separated')}${F('base_notes', 'Base notes', 'text', 'comma separated')}
-    ${F('image_url', 'Photo link (optional)', 'text', 'https://… direct link to an image. If empty, a bottle drawing is used.')}${F('hue', 'Bottle colour (0–360)', 'number', 'only used when there is no photo')}
+    ${F('hue', 'Bottle colour (0–360)', 'number', 'only used when there are no pictures')}
     <label>Visible in shop<select data-f="active"><option value="1" ${p.active ? 'selected' : ''}>Yes</option><option value="0" ${p.active ? '' : 'selected'}>No (hidden)</option></select></label></div>
+    <div style="margin-top:14px"><b style="font-size:12px">Pictures</b> <small class="muted">First picture is the cover. In the shop the pictures slide automatically every 3 seconds. Up to 8.</small>
+      <div id="pgal" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="pfile" accept="image/jpeg,image/png,image/webp" multiple style="display:none"><button class="btn" type="button" id="pup">Upload pictures</button><input id="plink" placeholder="or paste an https:// picture link" style="flex:1;min-width:180px"><button class="btn" type="button" id="padd2">Add link</button> <span id="pmsg"></span></div></div>
     <label style="display:block;margin-top:10px;font-weight:600;font-size:12px">Description<textarea data-f="description">${esc(p.description || '')}</textarea></label>
     <p style="margin-top:12px"><button class="btn primary" id="pfs">${id ? 'Save changes' : 'Add product'}</button> <span id="pfm"></span></p>`);
+  let imgs = (p.images || []).slice();
+  const drawGal = () => {
+    $('#pgal').innerHTML = imgs.length ? imgs.map((u, i) => `<div style="width:92px;text-align:center;font-size:11px"><div style="width:92px;height:110px;background:#eee;border:1px solid #ddd;overflow:hidden"><img src="${esc(u)}" style="width:100%;height:100%;object-fit:cover" alt=""></div>${i === 0 ? '<b>Cover</b>' : `<a href="#" data-mv="${i}">make cover</a>`} · <a href="#" data-rm="${i}">remove</a></div>`).join('') : '<span class="muted">No pictures yet. A drawn bottle is shown until you add one.</span>';
+    $$('[data-rm]', $('#pgal')).forEach((a) => (a.onclick = (e) => { e.preventDefault(); imgs.splice(+a.dataset.rm, 1); drawGal(); }));
+    $$('[data-mv]', $('#pgal')).forEach((a) => (a.onclick = (e) => { e.preventDefault(); const [x] = imgs.splice(+a.dataset.mv, 1); imgs.unshift(x); drawGal(); }));
+  };
+  drawGal();
+  $('#pup').onclick = () => $('#pfile').click();
+  $('#pfile').onchange = async (e) => {
+    for (const file of [...e.target.files]) {
+      if (imgs.length >= 8) { $('#pmsg').innerHTML = '<span class="err">Maximum 8 pictures</span>'; break; }
+      if (file.size > 5 * 1024 * 1024) { $('#pmsg').innerHTML = `<span class="err">${esc(file.name)} is over 5 MB</span>`; continue; }
+      $('#pmsg').textContent = 'Uploading ' + file.name + '…';
+      try { const r = await fetch('/api/admin/uploads', { method: 'POST', credentials: 'include', headers: { 'content-type': file.type, 'x-admin-csrf': '1' }, body: file }); const j = await r.json(); if (!r.ok) throw new Error(j.error); imgs.push(j.url); drawGal(); $('#pmsg').innerHTML = ''; } catch (er) { $('#pmsg').innerHTML = `<span class="err">${esc(er.message)}</span>`; }
+    }
+    e.target.value = '';
+  };
+  $('#padd2').onclick = () => { const v = $('#plink').value.trim(); if (!v) return; if (!/^https:\/\//.test(v)) { $('#pmsg').innerHTML = '<span class="err">Link must start with https://</span>'; return; } if (imgs.length >= 8) return; imgs.push(v); $('#plink').value = ''; $('#pmsg').innerHTML = ''; drawGal(); };
   $('#pfs').onclick = async () => {
     const body = {}; $$('[data-f]', $('#dbody')).forEach((x) => (body[x.dataset.f] = x.value));
-    body.active = body.active === '1';
+    body.active = body.active === '1'; body.images = imgs;
     try { await api(id ? '/products/' + encodeURIComponent(id) : '/products', { method: id ? 'PUT' : 'POST', body }); $('#drawer').hidden = true; done(); } catch (e) { $('#pfm').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
 }

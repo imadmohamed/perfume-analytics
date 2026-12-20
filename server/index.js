@@ -1,5 +1,6 @@
 'use strict';
 const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const cfg = require('./config');
@@ -54,6 +55,8 @@ function mountStore(app) {
   // Allow the admin app (same or different origin) to frame storefront pages for the heatmap viewer
   const frame = cfg.ADMIN_ORIGIN ? `frame-ancestors 'self' ${cfg.ADMIN_ORIGIN}` : "frame-ancestors 'self'";
   app.use((req, res, next) => { res.set('Content-Security-Policy', frame); next(); });
+  fs.mkdirSync(path.join(cfg.DATA_DIR, 'uploads'), { recursive: true });
+  app.use('/uploads', express.static(path.join(cfg.DATA_DIR, 'uploads'), { maxAge: '7d', index: false, dotfiles: 'deny', setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'" }) }));
   app.use('/vendor', express.static(path.join(PUB, 'vendor'), { maxAge: '7d' }));
   app.get('/product/:id', (req, res) => res.sendFile(path.join(PUB, 'store', 'product.html')));
   app.get('/order/:id', (req, res) => res.sendFile(path.join(PUB, 'store', 'order.html')));
@@ -72,7 +75,7 @@ function mountAdmin(app, prefix = '/admin') {
   app.post('/api/admin/logout', (req, res) => { A.logout(req, res); res.json({ ok: true }); });
   const admin = require('./routes/admin'), admin2 = require('./routes/admin2');
   app.use('/api/admin', A.authenticate, admin.router, admin2);
-  app.use(prefix, (req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self' " + (cfg.STORE_ORIGIN || '') + "; frame-ancestors 'none'" }); next(); });
+  app.use(prefix, (req, res, next) => { res.set({ 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-src 'self' " + (cfg.STORE_ORIGIN || '') + "; frame-ancestors 'none'" }); next(); });
   app.use(prefix, express.static(path.join(PUB, 'admin')));
   app.use('/admin-vendor', express.static(path.join(PUB, 'vendor')));
 }

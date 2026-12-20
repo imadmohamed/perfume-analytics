@@ -7,6 +7,7 @@ const db = require('../server/db');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
 let server, base;
+const getBase = () => base;
 async function start() {
   const { store } = createApps();
   await new Promise((r) => (server = store.listen(0, r)));
@@ -42,4 +43,4 @@ async function admin(email = 'owner@example.com', password = 'Test-Password-123'
 }
 let n = 0;
 const pv = (path = '/', extra = {}) => ({ t: 'page_view', path, url: 'http://x' + path, pv: 'pv_' + Date.now() + '_' + (n++) + '_abcd', id: 'ev_' + Date.now() + '_' + n + '_abcd', ...extra });
-module.exports = { start, stop, Client, admin, db, pv, dir };
+module.exports = { getBase, start, stop, Client, admin, db, pv, dir };

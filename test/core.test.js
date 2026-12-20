@@ -203,3 +203,21 @@ test('admin can add and edit a product; it appears in the shop; bad input is rej
   const an = await H.admin('analyst@example.com', 'analyst-password-1');
   assert.equal((await an.post('/api/admin/products', { name: 'Nope', brand: 'B', price: 1 })).status, 403);
 });
+
+test('multiple pictures: upload is validated, gallery is stored in order, uploads are served safely', async () => {
+  const owner = await H.admin();
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const up = async (body, type) => fetch(H.getBase() + '/api/admin/uploads', { method: 'POST', headers: { 'content-type': type, 'x-admin-csrf': '1', cookie: Object.entries(owner.jar).map(([k, v]) => `${k}=${v}`).join('; ') }, body });
+  const ok = await up(png, 'image/png'); assert.equal(ok.status, 200); const { url } = await ok.json(); assert.match(url, /^\/uploads\/[a-f0-9]{24}\.png$/);
+  assert.equal((await up(Buffer.from('<svg onload=alert(1)>'), 'image/png')).status, 400, 'fake image rejected');
+  assert.equal((await up(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'image/svg+xml')).status, 400, 'svg not accepted');
+  const served = await fetch(H.getBase() + url); assert.equal(served.status, 200); assert.equal(served.headers.get('x-content-type-options'), 'nosniff'); assert.match(served.headers.get('content-type'), /image\/png/);
+  const add = await owner.post('/api/admin/products', { name: 'Gallery Test', brand: 'B', price: 99, stock: 5, images: [url, 'https://example.com/b.jpg', 'https://example.com/c.jpg'] });
+  assert.equal(add.status, 200, add.text);
+  const p = (await new Client().get('/api/store/products/' + add.json.id)).json.product;
+  assert.deepEqual(p.images, [url, 'https://example.com/b.jpg', 'https://example.com/c.jpg']); assert.equal(p.image, url);
+  assert.equal((await owner.post('/api/admin/products', { name: 'Too Many', brand: 'B', price: 1, images: Array(9).fill('https://example.com/x.jpg') })).status, 400);
+  assert.equal((await owner.post('/api/admin/products', { name: 'Evil', brand: 'B', price: 1, images: ['/uploads/../../etc/passwd'] })).status, 400);
+  const plain = await owner.post('/api/admin/products', { name: 'No Pics', brand: 'B', price: 1 });
+  assert.deepEqual((await new Client().get('/api/store/products/' + plain.json.id)).json.product.images, ['/img/' + plain.json.id + '.svg']);
+});

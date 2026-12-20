@@ -43,10 +43,39 @@ const setBag = (n) => { const e = $('#bagcount'); if (e) { e.textContent = n; e.
 
 let wished = new Set();
 async function loadWishlist() { try { wished = new Set((await api('/wishlist')).ids); } catch { } }
+// ---- picture slideshow: cards and product page rotate through a product's pictures every 3 seconds
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const picsOf = (p) => (p.images && p.images.length ? p.images : [p.image]);
+const imgTags = (p) => picsOf(p).map((u, i) => `<img ${i ? 'loading="lazy"' : ''} class="${i ? '' : 'on'}" src="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('');
+function slideTo(el, n) {
+  const im = $$('img', el); if (im.length < 2) return; const dots = $$('.dots i', el);
+  const cur = im.findIndex((x) => x.classList.contains('on')); const to = ((n % im.length) + im.length) % im.length;
+  im[cur]?.classList.remove('on'); im[to].classList.add('on'); dots.forEach((d, i) => d.classList.toggle('on', i === to));
+}
+const slideStep = (el, d) => slideTo(el, $$('img', el).findIndex((x) => x.classList.contains('on')) + d);
+setInterval(() => {
+  if (REDUCED || document.hidden) return;
+  $$('[data-slides]').forEach((el) => { if (el._paused || el.matches(':hover') || el.contains(document.activeElement)) return; slideStep(el, 1); });
+}, 3000);
+function gallery(p) {
+  const n = picsOf(p).length;
+  return `<div class="pimg gal" ${n > 1 ? 'data-slides' : ''} aria-roledescription="carousel" aria-label="${esc(p.name)} pictures">${imgTags(p)}
+    ${n > 1 ? `<button class="gnav prev" aria-label="Previous picture">‹</button><button class="gnav next" aria-label="Next picture">›</button><button class="gpause" aria-label="Pause slideshow">Ⅱ</button><div class="dots">${picsOf(p).map((_, i) => `<i data-i="${i}" class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>`;
+}
+function bindGallery(root = document) {
+  root.addEventListener('click', (e) => {
+    const g = e.target.closest('.gal'); if (!g) return;
+    if (e.target.closest('.prev')) slideStep(g, -1); else if (e.target.closest('.next')) slideStep(g, 1);
+    else if (e.target.closest('.dots i')) slideTo(g, +e.target.dataset.i);
+    else if (e.target.closest('.gpause')) { g._paused = !g._paused; e.target.textContent = g._paused ? '▶' : 'Ⅱ'; e.target.setAttribute('aria-label', g._paused ? 'Play slideshow' : 'Pause slideshow'); }
+  });
+  let x0 = null; root.addEventListener('touchstart', (e) => { if (e.target.closest('.gal')) x0 = e.touches[0].clientX; }, { passive: true });
+  root.addEventListener('touchend', (e) => { const g = e.target.closest('.gal'); if (g && x0 !== null) { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) slideStep(g, dx < 0 ? 1 : -1); } x0 = null; }, { passive: true });
+}
 function card(p) {
   const w = wished.has(p.id), id = esc(p.id);
   return `<article class="card" data-pid="${id}">
-    <div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph"><img loading="lazy" src="${esc(p.image)}" alt="${esc(p.name)}"></div></a>
+    <div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph ${picsOf(p).length > 1 ? 'multi' : ''}" ${picsOf(p).length > 1 ? 'data-slides' : ''}>${imgTags(p)}</div></a>
       ${p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
       <button class="heart ${w ? 'on' : ''}" data-act="wish" data-pa-id="wish-${id}" aria-label="Wishlist" aria-pressed="${w}">${w ? '♥' : '♡'}</button>
       ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">Add to bag</button>` : `<a class="quick" href="/product/${id}">Notify me</a>`}</div>

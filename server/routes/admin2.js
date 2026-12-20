@@ -1,5 +1,8 @@
 'use strict';
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const cfg = require('../config');
 const db = require('../db');
 const C = require('../crypto');
 const A = require('../auth');
@@ -173,24 +176,40 @@ function productFields(b, cur = {}) {
   f.price = num('price', 0, 1e6); if (f.price === undefined) bad('price is required');
   f.stock = Math.round(num('stock', 0, 1e6, 0)); f.size_ml = Math.round(num('size_ml', 1, 5000, 50)); f.hue = Math.round(num('hue', 0, 360, 30));
   for (const k of ['top_notes', 'heart_notes', 'base_notes']) f[k] = b[k] === undefined ? cur[k] : JSON.stringify(list(b[k]));
-  if (b.image_url !== undefined) { const u = String(b.image_url).trim(); if (u && !/^https:\/\/[^\s"'<>]{4,500}$/.test(u)) bad('Image link must start with https://'); f.image_url = u || null; } else f.image_url = cur.image_url || null;
+  if (b.images !== undefined || b.image_url !== undefined) {
+    const raw = b.images !== undefined ? (Array.isArray(b.images) ? b.images : String(b.images).split(/\r?\n/)) : [b.image_url];
+    const imgs = raw.map((x) => String(x).trim()).filter(Boolean);
+    if (imgs.length > 8) bad('You can add up to 8 pictures');
+    for (const u of imgs) if (!/^https:\/\/[^\s"'<>]{4,500}$/.test(u) && !/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(u)) bad('Each picture must be an uploaded file or a link starting with https://');
+    f.images = JSON.stringify(imgs); f.image_url = imgs[0] || null;
+  } else { f.images = cur.images || null; f.image_url = cur.image_url || null; }
   f.active = b.active === undefined ? (cur.active ?? 1) : (b.active ? 1 : 0);
   return f;
 }
-r.get('/products/:id', P('inventory.manage'), h((req, res) => { const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' }); res.json({ ...p, top_notes: JSON.parse(p.top_notes || '[]').join(', '), heart_notes: JSON.parse(p.heart_notes || '[]').join(', '), base_notes: JSON.parse(p.base_notes || '[]').join(', ') }); }));
+r.get('/products/:id', P('inventory.manage'), h((req, res) => { const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' }); res.json({ ...p, images: (require('../services/commerce').galleryOf(p)).filter((u) => !u.startsWith('/img/')), top_notes: JSON.parse(p.top_notes || '[]').join(', '), heart_notes: JSON.parse(p.heart_notes || '[]').join(', '), base_notes: JSON.parse(p.base_notes || '[]').join(', ') }); }));
+const UPLOADS = path.join(cfg.DATA_DIR, 'uploads'); fs.mkdirSync(UPLOADS, { recursive: true });
+const sniff = (b) => (b.length > 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'jpg' : b.length > 12 && b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b.length > 12 && b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP' ? 'webp' : null);
+r.post('/uploads', P('inventory.manage'), express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '5mb' }), h((req, res) => {
+  const b = req.body;
+  if (!Buffer.isBuffer(b) || !b.length) return res.status(400).json({ error: 'Send a JPG, PNG or WebP image (max 5 MB)' });
+  const ext = sniff(b); if (!ext) return res.status(400).json({ error: 'That file is not a valid JPG, PNG or WebP image' });
+  const name = require('crypto').randomBytes(12).toString('hex') + '.' + ext;
+  fs.writeFileSync(path.join(UPLOADS, name), b, { flag: 'wx' });
+  A.audit(req.admin, 'upload_image', name, { bytes: b.length }); res.json({ ok: true, url: '/uploads/' + name });
+}));
 r.post('/products', P('inventory.manage'), h((req, res) => {
   const f = productFields(req.body || {});
   let id = slug(req.body?.id || f.name); if (!id) return res.status(400).json({ error: 'Invalid name' });
   if (db.get('SELECT 1 x FROM products WHERE id=?', id)) { let n = 2; while (db.get('SELECT 1 x FROM products WHERE id=?', `${id}-${n}`)) n++; id = `${id}-${n}`; }
-  db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at,image_url) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, f.sku || id.toUpperCase(), f.name, f.brand, f.category || 'Unisex', f.gender || 'Unisex', f.family || 'Woody', f.top_notes || '[]', f.heart_notes || '[]', f.base_notes || '[]', f.price, S.get('currency'), f.size_ml, f.stock, f.hue, f.description || '', f.active, Date.now(), f.image_url);
+  db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at,image_url,images) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, f.sku || id.toUpperCase(), f.name, f.brand, f.category || 'Unisex', f.gender || 'Unisex', f.family || 'Woody', f.top_notes || '[]', f.heart_notes || '[]', f.base_notes || '[]', f.price, S.get('currency'), f.size_ml, f.stock, f.hue, f.description || '', f.active, Date.now(), f.image_url, f.images);
   A.audit(req.admin, 'create_product', id, { name: f.name, price: f.price, stock: f.stock }); res.json({ ok: true, id });
 }));
 r.put('/products/:id', P('inventory.manage'), h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
   const f = productFields(req.body || {}, p);
-  db.run('UPDATE products SET sku=?,name=?,brand=?,category=?,gender=?,family=?,top_notes=?,heart_notes=?,base_notes=?,price=?,size_ml=?,stock=?,hue=?,description=?,active=?,image_url=? WHERE id=?',
-    f.sku, f.name, f.brand, f.category, f.gender, f.family, f.top_notes, f.heart_notes, f.base_notes, f.price, f.size_ml, f.stock, f.hue, f.description, f.active, f.image_url, p.id);
+  db.run('UPDATE products SET sku=?,name=?,brand=?,category=?,gender=?,family=?,top_notes=?,heart_notes=?,base_notes=?,price=?,size_ml=?,stock=?,hue=?,description=?,active=?,image_url=?,images=? WHERE id=?',
+    f.sku, f.name, f.brand, f.category, f.gender, f.family, f.top_notes, f.heart_notes, f.base_notes, f.price, f.size_ml, f.stock, f.hue, f.description, f.active, f.image_url, f.images, p.id);
   let notified = 0; if (p.stock <= 0 && f.stock > 0) notified = automation.onRestock(p.id);
   A.audit(req.admin, 'edit_product', p.id, { stock: f.stock, price: f.price }); res.json({ ok: true, back_in_stock_notifications_queued: notified });
 }));
