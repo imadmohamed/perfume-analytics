@@ -48,7 +48,7 @@ async function load(isFilter) {
   if (logSearch && f.q) { fire(r.event); logSearch = false; history.replaceState(null, '', '/?q=' + encodeURIComponent(f.q)); }
   if (isFilter && window.PA) PA.track('view_item_list', { list: 'filter', family: f.family || undefined, category: f.category || undefined, brand: f.brand || undefined });
   $('#list-title').textContent = f.q ? `Results for “${f.q}” · ${r.products.length}` : f.brand ? `${f.brand} · ${r.products.length}` : f.family ? `${f.family} · ${r.products.length}` : f.category ? `${f.category} · ${r.products.length}` : `All perfumes · ${r.products.length}`;
-  const intro = !f.q && !f.family && !f.category && !f.brand ? `<div class="introtile" role="note" aria-label="Where Arabian scents meet Sri Lankan cinnamon. Browse by family, brand or search by note."><span class="glow" aria-hidden="true">Where Arabian scents meet Sri Lankan cinnamon. Browse by family, brand or search by note.</span></div>` : '';
+  const intro = !f.q && !f.family && !f.category && !f.brand ? `<div class="introtile" role="note" aria-label="Where Arabian scents meet Sri Lankan cinnamon."><span class="glow" aria-hidden="true">Where Arabian scents meet Sri Lankan cinnamon.</span></div>` : '';
   const items = r.products.map(card); if (intro && items.length > 2) items.splice(2, 0, intro); else if (intro) items.push(intro);
   $('#grid').innerHTML = items.join(''); $('#empty').hidden = r.products.length > 0;
   // intro text: the brand colour runs letter by letter, then switches off (skipped for reduced motion)
