@@ -38,3 +38,6 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}tr.click{cursor:poi
 
 .grid>*,.hm-col{min-width:0}
 #page{min-width:0}
+
+/* the hidden attribute must win over display:flex on #app (otherwise the empty app shell shows under the login form) */
+[hidden]{display:none!important}
