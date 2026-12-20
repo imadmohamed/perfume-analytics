@@ -286,6 +286,9 @@ r.post('/checkout/complete', h((req, res) => {
   const { order, customer, created } = result;
   const ev = T.serverEvent(req, res, 'purchase', { eventId: order.event_id, props: { order_id: order.public_id, value: order.total, currency: order.currency, items: view.items.map((i) => ({ product_id: i.product_id, name: i.name, qty: i.qty, price: i.price })), user: userHashes(req, customer) }, path: pathOf(req) });
   if (created) automation.onRegistered(customer.id);
+  try { // confirmation email to the buyer; a mail problem must never fail the order
+    if (automation.onOrderPlaced(order, customer.id, view.items, { name: b.name, line1: addr.line1, city: addr.city, country: addr.country })) automation.processOutbox(5).catch(() => {});
+  } catch (e) { console.error('[order-email]', e.message); }
   commerce.newBasket(res);
   const tok = C.sign({ oid: order.public_id, exp: Date.now() + 86400000 });
   res.json({ ok: true, order_id: order.public_id, total: order.total, currency: order.currency, token: tok, recorded: ev.recorded });

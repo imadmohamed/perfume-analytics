@@ -246,6 +246,22 @@ test('shop can be filtered by brand and brand browsing feeds interest', async ()
   assert.ok(count("SELECT COUNT(*) n FROM affinities WHERE dim='brand' AND key=? AND owner_id=?", brands[0], c.jar.pa_vid) >= 1);
 });
 
+test('order confirmation email is queued for the buyer even without marketing consent, and carries the bill', async () => {
+  const automation = require('../server/services/automation');
+  const c = new Client(); await c.consent(ALL);
+  assert.equal((await c.post('/api/store/cart/items', { product_id: 'citrus-medina', qty: 2 })).status, 200);
+  const email = 'confirm.me@example.com';
+  const o = await c.post('/api/store/checkout/complete', { name: 'Nimali Perera', email, phone: '+94771234567', address: { line1: '12 Galle Road', city: 'Colombo', country: 'Sri Lanka' }, payment_method: 'cod', consents: { email: false } });
+  assert.equal(o.status, 200, o.text);
+  await automation.processOutbox(20);
+  const row = db.get("SELECT * FROM outbox WHERE kind='order_confirmation' AND ref=?", 'order:' + o.json.order_id);
+  assert.ok(row, 'confirmation queued');
+  assert.ok(['dry_run', 'sent'].includes(row.status), 'processed, not skipped: ' + row.status);
+  for (const t of [o.json.order_id, 'Nimali', 'Citrus Medina', '2 x', 'LKR', '12 Galle Road', 'Colombo', 'Cash on delivery', 'TOTAL']) assert.ok((row.subject + row.body).includes(t), 'email contains ' + t);
+  assert.ok(!/unsubscribe/i.test(row.body), 'service message has no marketing footer');
+  assert.equal(db.all("SELECT 1 FROM outbox WHERE kind='order_confirmation' AND ref=?", 'order:' + o.json.order_id).length, 1, 'only one email per order');
+});
+
 test('demo products are seeded once: deleting them all does not bring them back on restart', async () => {
   const commerce = require('../server/services/commerce');
   const owner = await H.admin();

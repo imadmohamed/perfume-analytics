@@ -13,6 +13,7 @@ const DEFAULT_TEMPLATES = {
   'abandoned_cart.email': ['Still thinking it over, {{first_name}}?', 'Hi {{first_name}},\n\nYou left these in your bag at {{shop_name}}:\n\n{{items}}\n\nPick up where you left off: {{recover_url}}\n\nYou might also like:\n{{recommendations}}\n'],
   'abandoned_cart.sms': ['', '{{shop_name}}: your bag is waiting ({{items_short}}). Complete your order: {{recover_url}}'],
   'abandoned_cart.whatsapp': ['', 'Hi {{first_name}}, you left {{items_short}} in your bag at {{shop_name}}. Complete your order here: {{recover_url}}'],
+  'order_confirmation.email': ['Your {{shop_name}} order {{order_id}} is confirmed', 'Hi {{first_name}},\n\nThank you for your order. We have received it and will prepare it for delivery.\n\nOrder number: {{order_id}}\nDate: {{order_date}}\nPayment: {{payment_method}}\n\nYOUR ITEMS\n{{items}}\n\nSubtotal: {{subtotal}}\nDelivery: {{delivery}}\nTOTAL: {{total}}\n\nDELIVERING TO\n{{ship_to}}\n\nQuestions about your order? Reply to this email and quote {{order_id}}.\n\nWith thanks,\n{{shop_name}}\n{{shop_url_plain}}'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
@@ -61,6 +62,25 @@ function withFooter(ch, body, vars) {
   if (ch === 'email') return `${body}\n\n--\nYou are receiving this because you opted in to marketing emails from ${vars.shop_name}. Unsubscribe: ${vars.unsubscribe_url}`;
   if (ch === 'sms') return `${body} Reply STOP to opt out.`;
   return `${body} Reply STOP to opt out.`;
+}
+
+
+// ---------- order confirmation (a service message, not marketing: it needs no marketing consent) ----------
+const PAY_LABEL = { cod: 'Cash on delivery', card_hosted: 'Card, on our payment provider\'s secure page' };
+function onOrderPlaced(order, customerId, items, ship) {
+  const t = template('order_confirmation', 'email'); if (!t) return false;
+  const c = db.get('SELECT * FROM customers WHERE id=?', customerId); if (!c || c.status !== 'active') return false;
+  const money = (n) => `${order.currency} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const v = {
+    ...baseVars(c), order_id: order.public_id,
+    order_date: new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: S.get('timezone') }).format(new Date(order.created_at)),
+    payment_method: PAY_LABEL[order.payment_method] || String(order.payment_method || ''),
+    items: items.map((i) => `- ${i.qty} x ${i.name}: ${money(i.qty * i.price)}`).join('\n'),
+    subtotal: money(order.subtotal), delivery: order.shipping ? money(order.shipping) : 'Free', total: money(order.total),
+    ship_to: [ship?.name, ship?.line1, [ship?.city, ship?.country].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
+    shop_url_plain: origin(),
+  };
+  return enqueue({ customerId, channel: 'email', kind: 'order_confirmation', subject: render(t.subject, v), body: render(t.body, v), ref: 'order:' + order.public_id, dedupeKey: 'order_confirmation:' + order.public_id });
 }
 
 // ---------- triggers ----------
@@ -215,8 +235,11 @@ async function processOutbox(limit = 30) {
       if (to && suppressed(m.channel, to) ) to = null;
     } else {
       c = db.get('SELECT * FROM customers WHERE id=?', m.customer_id);
-      to = contactOf(c, m.channel); // consent re-checked now, not at queue time
-      if (to && suppressed(m.channel, to)) to = null;
+      if (m.kind === 'order_confirmation') to = c && c.status === 'active' && c.email_enc ? C.decrypt(c.email_enc) : null; // service message: no marketing consent needed
+      else {
+        to = contactOf(c, m.channel); // consent re-checked now, not at queue time
+        if (to && suppressed(m.channel, to)) to = null;
+      }
     }
     if (!to) { db.run("UPDATE outbox SET status='skipped', error='no consent / no address / suppressed at send time' WHERE id=?", m.id); continue; }
     if (marketing) {
@@ -243,4 +266,4 @@ function unsubscribe(token, channel) {
   return true;
 }
 
-module.exports = { seedTemplates, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
