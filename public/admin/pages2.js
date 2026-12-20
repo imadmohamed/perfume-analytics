@@ -43,7 +43,7 @@ async function productForm(id, done) {
       <div id="pgal" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="file" id="pfile" accept="image/jpeg,image/png,image/webp" multiple style="display:none"><button class="btn" type="button" id="pup">Upload pictures</button><input id="plink" placeholder="or paste an https:// picture link" style="flex:1;min-width:180px"><button class="btn" type="button" id="padd2">Add link</button> <span id="pmsg"></span></div></div>
     <label style="display:block;margin-top:10px;font-weight:600;font-size:12px">Description<textarea data-f="description">${esc(p.description || '')}</textarea></label>
-    <p style="margin-top:12px"><button class="btn primary" id="pfs">${id ? 'Save changes' : 'Add product'}</button> <span id="pfm"></span></p>`);
+    <p style="margin-top:12px"><button class="btn primary" id="pfs">${id ? 'Save changes' : 'Add product'}</button> ${id ? '<button class="btn danger" id="pdel">Delete product</button>' : ''} <span id="pfm"></span></p>`);
   let imgs = (p.images || []).slice();
   const drawGal = () => {
     $('#pgal').innerHTML = imgs.length ? imgs.map((u, i) => `<div style="width:92px;text-align:center;font-size:11px"><div style="width:92px;height:110px;background:#eee;border:1px solid #ddd;overflow:hidden"><img src="${esc(u)}" style="width:100%;height:100%;object-fit:cover" alt=""></div>${i === 0 ? '<b>Cover</b>' : `<a href="#" data-mv="${i}">make cover</a>`} · <a href="#" data-rm="${i}">remove</a></div>`).join('') : '<span class="muted">No pictures yet. A drawn bottle is shown until you add one.</span>';
@@ -62,6 +62,10 @@ async function productForm(id, done) {
     e.target.value = '';
   };
   $('#padd2').onclick = () => { const v = $('#plink').value.trim(); if (!v) return; if (!/^https:\/\//.test(v)) { $('#pmsg').innerHTML = '<span class="err">Link must start with https://</span>'; return; } if (imgs.length >= 8) return; imgs.push(v); $('#plink').value = ''; $('#pmsg').innerHTML = ''; drawGal(); };
+  const pd = $('#pdel'); if (pd) pd.onclick = async () => {
+    if (!confirm(`Delete "${$('[data-f=name]', $('#dbody')).value}" permanently?\n\nIt disappears from the shop, bags and wishlists. Past orders and analytics history are kept.\nTo only hide it, set "Visible in shop" to No and save.`)) return;
+    try { await api('/products/' + encodeURIComponent(id), { method: 'DELETE' }); $('#drawer').hidden = true; done(); } catch (e) { $('#pfm').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
   $('#pfs').onclick = async () => {
     const body = {}; $$('[data-f]', $('#dbody')).forEach((x) => (body[x.dataset.f] = x.value));
     body.active = body.active === '1'; body.images = imgs;
