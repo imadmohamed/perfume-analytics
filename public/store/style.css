@@ -103,3 +103,9 @@ footer{border-top:2px solid transparent;border-image:linear-gradient(90deg,var(-
 footer .flogo{display:flex;align-items:center;gap:14px}footer .flogo img{height:34px;width:auto}footer .tagline{color:var(--teal);letter-spacing:.06em;text-transform:none;font:400 13px Georgia,serif;font-style:italic}
 h1{color:var(--teal)}table.cart th{color:var(--blue)}
 @media(max-width:820px){header.top .logo img{height:28px}}
+
+/* intro text: brand colour runs through the letters and switches off again */
+.glow .gw{display:inline-block;white-space:nowrap}
+.glow .gc{display:inline-block;animation:gl 7s ease-in-out infinite;animation-fill-mode:both}
+@keyframes gl{0%{color:inherit;text-shadow:none}5%{color:#03A0CD;text-shadow:0 0 10px rgba(3,160,205,.55)}11%{color:#EB0474;text-shadow:0 0 12px rgba(235,4,116,.5)}18%,100%{color:inherit;text-shadow:none}}
+@media (prefers-reduced-motion:reduce){.glow .gc{animation:none}}

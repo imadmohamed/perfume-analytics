@@ -48,9 +48,19 @@ async function load(isFilter) {
   if (logSearch && f.q) { fire(r.event); logSearch = false; history.replaceState(null, '', '/?q=' + encodeURIComponent(f.q)); }
   if (isFilter && window.PA) PA.track('view_item_list', { list: 'filter', family: f.family || undefined, category: f.category || undefined, brand: f.brand || undefined });
   $('#list-title').textContent = f.q ? `Results for “${f.q}” · ${r.products.length}` : f.brand ? `${f.brand} · ${r.products.length}` : f.family ? `${f.family} · ${r.products.length}` : f.category ? `${f.category} · ${r.products.length}` : `All perfumes · ${r.products.length}`;
-  const intro = !f.q && !f.family && !f.category && !f.brand ? `<div class="introtile"><span>Where Arabian scents meet Sri Lankan cinnamon. Browse by family, brand or search by note.</span></div>` : '';
+  const intro = !f.q && !f.family && !f.category && !f.brand ? `<div class="introtile" role="note" aria-label="Where Arabian scents meet Sri Lankan cinnamon. Browse by family, brand or search by note."><span class="glow" aria-hidden="true">Where Arabian scents meet Sri Lankan cinnamon. Browse by family, brand or search by note.</span></div>` : '';
   const items = r.products.map(card); if (intro && items.length > 2) items.splice(2, 0, intro); else if (intro) items.push(intro);
   $('#grid').innerHTML = items.join(''); $('#empty').hidden = r.products.length > 0;
+  // intro text: the brand colour runs letter by letter, then switches off (skipped for reduced motion)
+  const gl = $('#grid .glow');
+  if (gl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const words = gl.textContent.split(' '); let n = 0; gl.textContent = '';
+    words.forEach((w, wi) => {
+      const ws = document.createElement('span'); ws.className = 'gw';
+      [...w].forEach((ch) => { const c = document.createElement('span'); c.className = 'gc'; c.textContent = ch; c.style.animationDelay = (n++ * 0.055).toFixed(3) + 's'; ws.appendChild(c); });
+      gl.appendChild(ws); if (wi < words.length - 1) gl.appendChild(document.createTextNode(' '));
+    });
+  }
   if (!isFilter && window.PA && (f.family || f.category || f.brand) && !load.once) { load.once = 1; PA.onReady(() => PA.track('view_item_list', { list: 'landing', family: f.family || undefined, category: f.category || undefined, brand: f.brand || undefined })); }
 }
 </script>
