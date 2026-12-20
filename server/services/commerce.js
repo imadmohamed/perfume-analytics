@@ -25,17 +25,17 @@ function newBasket(res) {
 const product = (p) => p && ({
   id: p.id, sku: p.sku, name: p.name, brand: p.brand, category: p.category, gender: p.gender, family: p.family,
   notes: { top: parse(p.top_notes), heart: parse(p.heart_notes), base: parse(p.base_notes) },
-  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.stock > 0, hue: p.hue, description: p.description, image: `/img/${p.id}.svg`,
+  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.stock > 0, hue: p.hue, description: p.description, image: p.image_url || `/img/${p.id}.svg`,
 });
 
 function cartView(cartId) {
   const cart = db.get('SELECT * FROM carts WHERE id=?', cartId);
-  const items = cart ? db.all(`SELECT i.product_id, i.qty, i.price, p.name, p.brand, p.stock, p.hue, p.currency FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? ORDER BY i.added_at`, cartId) : [];
+  const items = cart ? db.all(`SELECT i.product_id, i.qty, i.price, p.name, p.brand, p.stock, p.hue, p.currency, p.image_url FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? ORDER BY i.added_at`, cartId) : [];
   const subtotal = items.reduce((a, x) => a + x.qty * x.price, 0);
   const shipping = items.length ? (subtotal >= 500 ? 0 : 25) : 0;
   return {
     id: cartId, status: cart?.status || 'open', currency: S.get('currency'),
-    items: items.map((x) => ({ ...x, line: x.qty * x.price, image: `/img/${x.product_id}.svg` })),
+    items: items.map((x) => ({ ...x, line: x.qty * x.price, image: x.image_url || `/img/${x.product_id}.svg` })),
     count: items.reduce((a, x) => a + x.qty, 0), subtotal, shipping, total: subtotal + shipping,
   };
 }

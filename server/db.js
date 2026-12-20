@@ -155,5 +155,6 @@ CREATE TABLE IF NOT EXISTS recordings (id TEXT PRIMARY KEY, session_id TEXT, vis
 CREATE TABLE IF NOT EXISTS recording_chunks (recording_id TEXT, seq INTEGER, data BLOB, ts INTEGER, PRIMARY KEY(recording_id, seq));
 CREATE TABLE IF NOT EXISTS job_runs (name TEXT PRIMARY KEY, last_run INTEGER, last_status TEXT);
 `);
+try { raw.exec('ALTER TABLE products ADD COLUMN image_url TEXT'); } catch { /* column already exists */ }
 
 module.exports = db;

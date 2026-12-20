@@ -188,3 +188,18 @@ test('repeat-buyer segment is computed from real orders', async () => {
   const m = await owner.get('/api/admin/segments/repeat_buyers/members');
   assert.ok(m.json.total >= 1, 'repeat buyer found: ' + m.text.slice(0, 200));
 });
+
+test('admin can add and edit a product; it appears in the shop; bad input is rejected', async () => {
+  const owner = await H.admin();
+  const bad = await owner.post('/api/admin/products', { name: 'X', brand: 'B', price: -5 });
+  assert.equal(bad.status, 400);
+  assert.equal((await owner.post('/api/admin/products', { name: 'Bad Img', brand: 'B', price: 10, image_url: 'javascript:alert(1)' })).status, 400);
+  const add = await owner.post('/api/admin/products', { name: 'Test Oud Royale', brand: 'Test House', price: 555, stock: 7, family: 'Oud', category: 'Oud & Attar', top_notes: 'Saffron, Rose', image_url: 'https://example.com/a.jpg' });
+  assert.equal(add.status, 200, add.text);
+  const shop = await new Client().get('/api/store/products/' + add.json.id);
+  assert.equal(shop.status, 200); const sp = shop.json.product; assert.equal(sp.price, 555); assert.deepEqual(sp.notes.top, ['Saffron', 'Rose']); assert.equal(sp.image, 'https://example.com/a.jpg');
+  assert.equal((await owner.put('/api/admin/products/' + add.json.id, { price: 600, stock: 3, active: false })).status, 200);
+  assert.equal((await new Client().get('/api/store/products/' + add.json.id)).status, 404, 'hidden product is not sold');
+  const an = await H.admin('analyst@example.com', 'analyst-password-1');
+  assert.equal((await an.post('/api/admin/products', { name: 'Nope', brand: 'B', price: 1 })).status, 403);
+});

@@ -162,13 +162,37 @@ r.get('/products', P('analytics.read'), h((req, res) => {
   if (req.query.format === 'csv') return sendCsv(req, res, rows, ['id', 'name', 'family', 'category', 'price', 'stock', 'views', 'add_to_cart', 'wishlist', 'units_sold', 'revenue', 'view_to_cart', 'waiting_back_in_stock'], 'products');
   res.json(rows);
 }));
+const list = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim()).filter(Boolean).slice(0, 12);
+const slug = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+function productFields(b, cur = {}) {
+  const f = {}, bad = (m) => { const e = new Error(m); e.status = 400; throw e; };
+  const str = (k, max, req) => { if (b[k] === undefined) return cur[k]; const v = String(b[k]).trim().slice(0, max); if (req && !v) bad(`${k} is required`); return v; };
+  f.name = str('name', 120, true); f.brand = str('brand', 80, true); f.category = str('category', 60); f.gender = str('gender', 20); f.family = str('family', 60);
+  f.description = str('description', 1000); f.sku = str('sku', 60);
+  const num = (k, min, max, dflt) => { if (b[k] === undefined || b[k] === '') return cur[k] ?? dflt; const n = Number(b[k]); if (!Number.isFinite(n) || n < min || n > max) bad(`${k} must be between ${min} and ${max}`); return n; };
+  f.price = num('price', 0, 1e6); if (f.price === undefined) bad('price is required');
+  f.stock = Math.round(num('stock', 0, 1e6, 0)); f.size_ml = Math.round(num('size_ml', 1, 5000, 50)); f.hue = Math.round(num('hue', 0, 360, 30));
+  for (const k of ['top_notes', 'heart_notes', 'base_notes']) f[k] = b[k] === undefined ? cur[k] : JSON.stringify(list(b[k]));
+  if (b.image_url !== undefined) { const u = String(b.image_url).trim(); if (u && !/^https:\/\/[^\s"'<>]{4,500}$/.test(u)) bad('Image link must start with https://'); f.image_url = u || null; } else f.image_url = cur.image_url || null;
+  f.active = b.active === undefined ? (cur.active ?? 1) : (b.active ? 1 : 0);
+  return f;
+}
+r.get('/products/:id', P('inventory.manage'), h((req, res) => { const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' }); res.json({ ...p, top_notes: JSON.parse(p.top_notes || '[]').join(', '), heart_notes: JSON.parse(p.heart_notes || '[]').join(', '), base_notes: JSON.parse(p.base_notes || '[]').join(', ') }); }));
+r.post('/products', P('inventory.manage'), h((req, res) => {
+  const f = productFields(req.body || {});
+  let id = slug(req.body?.id || f.name); if (!id) return res.status(400).json({ error: 'Invalid name' });
+  if (db.get('SELECT 1 x FROM products WHERE id=?', id)) { let n = 2; while (db.get('SELECT 1 x FROM products WHERE id=?', `${id}-${n}`)) n++; id = `${id}-${n}`; }
+  db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at,image_url) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, f.sku || id.toUpperCase(), f.name, f.brand, f.category || 'Unisex', f.gender || 'Unisex', f.family || 'Woody', f.top_notes || '[]', f.heart_notes || '[]', f.base_notes || '[]', f.price, S.get('currency'), f.size_ml, f.stock, f.hue, f.description || '', f.active, Date.now(), f.image_url);
+  A.audit(req.admin, 'create_product', id, { name: f.name, price: f.price, stock: f.stock }); res.json({ ok: true, id });
+}));
 r.put('/products/:id', P('inventory.manage'), h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
-  const b = req.body || {}, stock = b.stock !== undefined ? Math.max(0, parseInt(b.stock)) : p.stock;
-  if (Number.isNaN(stock)) return res.status(400).json({ error: 'stock must be a number' });
-  db.run('UPDATE products SET stock=?, price=COALESCE(?,price), active=COALESCE(?,active) WHERE id=?', stock, b.price !== undefined ? +b.price : null, b.active !== undefined ? (b.active ? 1 : 0) : null, p.id);
-  let notified = 0; if (p.stock <= 0 && stock > 0) notified = automation.onRestock(p.id);
-  A.audit(req.admin, 'edit_product', p.id, { stock, price: b.price }); res.json({ ok: true, back_in_stock_notifications_queued: notified });
+  const f = productFields(req.body || {}, p);
+  db.run('UPDATE products SET sku=?,name=?,brand=?,category=?,gender=?,family=?,top_notes=?,heart_notes=?,base_notes=?,price=?,size_ml=?,stock=?,hue=?,description=?,active=?,image_url=? WHERE id=?',
+    f.sku, f.name, f.brand, f.category, f.gender, f.family, f.top_notes, f.heart_notes, f.base_notes, f.price, f.size_ml, f.stock, f.hue, f.description, f.active, f.image_url, p.id);
+  let notified = 0; if (p.stock <= 0 && f.stock > 0) notified = automation.onRestock(p.id);
+  A.audit(req.admin, 'edit_product', p.id, { stock: f.stock, price: f.price }); res.json({ ok: true, back_in_stock_notifications_queued: notified });
 }));
 
 r.post('/system/run-jobs', P('settings.manage'), h(async (req, res) => { await require('../jobs').tick({ force: true }); A.audit(req.admin, 'run_jobs'); res.json({ ok: true, jobs: db.all('SELECT * FROM job_runs') }); }));

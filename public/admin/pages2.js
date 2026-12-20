@@ -29,13 +29,32 @@ PAGES.carts = { title: 'Abandoned Carts', render: dated(async (el, _a, r, rerun)
 }) };
 
 // ================= Products & stock =================
+async function productForm(id, done) {
+  const p = id ? await api('/products/' + encodeURIComponent(id)) : { name: '', brand: '', category: '', gender: 'Unisex', family: '', price: '', stock: 0, size_ml: 50, hue: 30, description: '', top_notes: '', heart_notes: '', base_notes: '', image_url: '', active: 1 };
+  const F = (k, l, type = 'text', hint = '') => `<label>${l}<input data-f="${k}" type="${type}" ${type === 'number' ? 'step="any" min="0"' : ''} value="${esc(p[k] ?? '')}">${hint ? `<small class="muted">${hint}</small>` : ''}</label>`;
+  openDrawer(`<h2>${id ? 'Edit product' : 'Add product'}</h2>
+    <div class="form-grid">${F('name', 'Name *')}${F('brand', 'Brand *')}${F('price', 'Price *', 'number')}${F('stock', 'Stock (units)', 'number')}${F('size_ml', 'Size (ml)', 'number')}
+    <label>Gender<select data-f="gender">${['Unisex', 'Women', 'Men'].map((g) => `<option ${p.gender === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+    ${F('category', 'Category', 'text', 'e.g. Women, Men, Oud & Attar, Niche')}${F('family', 'Fragrance family', 'text', 'e.g. Oud, Floral, Citrus, Woody, Amber')}
+    ${F('top_notes', 'Top notes', 'text', 'comma separated')}${F('heart_notes', 'Heart notes', 'text', 'comma separated')}${F('base_notes', 'Base notes', 'text', 'comma separated')}
+    ${F('image_url', 'Photo link (optional)', 'text', 'https://… direct link to an image. If empty, a bottle drawing is used.')}${F('hue', 'Bottle colour (0–360)', 'number', 'only used when there is no photo')}
+    <label>Visible in shop<select data-f="active"><option value="1" ${p.active ? 'selected' : ''}>Yes</option><option value="0" ${p.active ? '' : 'selected'}>No (hidden)</option></select></label></div>
+    <label style="display:block;margin-top:10px;font-weight:600;font-size:12px">Description<textarea data-f="description">${esc(p.description || '')}</textarea></label>
+    <p style="margin-top:12px"><button class="btn primary" id="pfs">${id ? 'Save changes' : 'Add product'}</button> <span id="pfm"></span></p>`);
+  $('#pfs').onclick = async () => {
+    const body = {}; $$('[data-f]', $('#dbody')).forEach((x) => (body[x.dataset.f] = x.value));
+    body.active = body.active === '1';
+    try { await api(id ? '/products/' + encodeURIComponent(id) : '/products', { method: id ? 'PUT' : 'POST', body }); $('#drawer').hidden = true; done(); } catch (e) { $('#pfm').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+}
 PAGES.products = { title: 'Products & Stock', render: dated(async (el, _a, r, rerun) => {
   const rows = await api('/products?' + qs(r));
   const can = allowed('inventory.manage');
-  el.innerHTML = `<div class="toolbar"><span class="muted">Product interest from views, wishlist and cart events in the selected period; stock is the live inventory used by the store.</span><span class="sp"></span>${csvLink('/products', r)}</div>
-    ${table([{ k: 'name', label: 'Product' }, { k: 'family', label: 'Family' }, { k: 'views', label: 'Views', r: 1 }, { k: 'wishlist', label: 'Wishlist', r: 1 }, { k: 'add_to_cart', label: 'Add to cart', r: 1 }, { k: 'view_to_cart', label: 'View→cart %', r: 1 }, { k: 'units_sold', label: 'Sold', r: 1 }, { k: 'revenue', label: 'Revenue', r: 1, f: fmt.money }, { k: 'waiting_back_in_stock', label: 'Waiting for restock', r: 1 }, { label: 'Stock', r: 1, html: (p) => (can ? `<input type="number" min="0" value="${p.stock}" data-s="${esc(p.id)}" style="width:80px">` : p.stock) }, { label: '', html: (p) => (can ? `<button class="btn sm" data-save="${esc(p.id)}">Save</button>` : '') }], rows)}
-    <p class="muted">Raising stock from 0 queues back-in-stock notifications to customers who asked to be told.</p>`;
-  $$('[data-save]').forEach((b) => (b.onclick = async () => { const id = b.dataset.save; try { const x = await api('/products/' + id, { method: 'PUT', body: { stock: $(`[data-s="${id}"]`).value } }); alert(`Saved.${x.back_in_stock_notifications_queued ? ' ' + x.back_in_stock_notifications_queued + ' back-in-stock notification(s) queued.' : ''}`); rerun(); } catch (e) { alert(e.message); } }));
+  el.innerHTML = `<div class="toolbar"><span class="muted">Product interest from views, wishlist and cart events in the selected period; stock is the live inventory used by the store.</span><span class="sp"></span>${can ? '<button class="btn primary" id="padd">+ Add product</button>' : ''}${csvLink('/products', r)}</div>
+    ${table([{ k: 'name', label: 'Product' }, { k: 'family', label: 'Family' }, { label: 'Shop', html: (p) => (p.active ? pill('visible', 'g') : pill('hidden')) }, { k: 'price', label: 'Price', r: 1, f: fmt.money }, { k: 'stock', label: 'Stock', r: 1 }, { k: 'views', label: 'Views', r: 1 }, { k: 'wishlist', label: 'Wishlist', r: 1 }, { k: 'add_to_cart', label: 'Add to cart', r: 1 }, { k: 'view_to_cart', label: 'View→cart %', r: 1 }, { k: 'units_sold', label: 'Sold', r: 1 }, { k: 'revenue', label: 'Revenue', r: 1, f: fmt.money }, { k: 'waiting_back_in_stock', label: 'Waiting for restock', r: 1 }, { label: '', html: (p) => (can ? `<button class="btn sm" data-edit="${esc(p.id)}">Edit</button>` : '') }], rows)}
+    <p class="muted">Raising stock from 0 queues back-in-stock notifications to customers who asked to be told. Products you hide stay in the data but disappear from the shop.</p>`;
+  const add = $('#padd'); if (add) add.onclick = () => productForm(null, rerun);
+  $$('[data-edit]').forEach((b) => (b.onclick = () => productForm(b.dataset.edit, rerun)));
 }) };
 
 // ================= 5. Customer profiles =================
