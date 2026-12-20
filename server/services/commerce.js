@@ -69,7 +69,11 @@ function recommend(owners, n = 4, excludeIds = []) {
 }
 
 function seedProducts() {
+  // demo products are added once per database. If the owner later deletes them all, they must not come back on restart.
+  const seeded = () => db.run("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('demo_products_seeded','1',?)", Date.now());
+  if (db.get("SELECT 1 x FROM settings WHERE key='demo_products_seeded'")) return;
   if (db.get('SELECT 1 x FROM products LIMIT 1')) {
+    seeded();
     // rename-only migration for the demo catalogue (store was renamed Maison Oud -> Ceylon Dusk)
     db.run("UPDATE products SET brand='Ceylon Dusk' WHERE brand='Maison Oud' AND id IN ('noor-al-layl','rose-de-sable','velvet-vetiver','oud-saffron-intense','bakhoor-gold','coffret-decouverte')");
     return;
@@ -99,6 +103,7 @@ function seedProducts() {
     for (const p of list) db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       p.id, 'SKU-' + p.id.toUpperCase().slice(0, 10), p.name, p.brand, p.category, p.gender, p.family, JSON.stringify(p.top), JSON.stringify(p.heart), JSON.stringify(p.base), p.price, S.get('currency'), p.size, p.stock, p.hue, p.description, 1, Date.now());
   });
+  seeded();
 }
 
 function bottleSvg(p) {

@@ -245,3 +245,13 @@ test('shop can be filtered by brand and brand browsing feeds interest', async ()
   await c.collect([pv('/'), { t: 'ev', name: 'view_item_list', path: '/', props: { list: 'filter', brand: brands[0] } }]);
   assert.ok(count("SELECT COUNT(*) n FROM affinities WHERE dim='brand' AND key=? AND owner_id=?", brands[0], c.jar.pa_vid) >= 1);
 });
+
+test('demo products are seeded once: deleting them all does not bring them back on restart', async () => {
+  const commerce = require('../server/services/commerce');
+  const owner = await H.admin();
+  const ids = db.all('SELECT id FROM products').map((r) => r.id);
+  for (const id of ids) assert.equal((await owner.del('/api/admin/products/' + id)).status, 200);
+  assert.equal(count('SELECT COUNT(*) n FROM products'), 0);
+  commerce.seedProducts();
+  assert.equal(count('SELECT COUNT(*) n FROM products'), 0, 'must stay empty after restart');
+});
