@@ -76,14 +76,10 @@ PAGES.products = { title: 'Products & Stock', render: dated(async (el, _a, r, re
   const rows = await api('/products?' + qs(r));
   const can = allowed('inventory.manage');
   el.innerHTML = `<div class="toolbar"><span class="muted">Product interest from views, wishlist and cart events in the selected period; stock is the live inventory used by the store.</span><span class="sp"></span>${can ? '<button class="btn primary" id="padd">+ Add product</button>' : ''}${csvLink('/products', r)}</div>
-    ${table([{ k: 'name', label: 'Product' }, { k: 'family', label: 'Family' }, { label: 'Shop', html: (p) => (p.active ? pill('visible', 'g') : pill('hidden')) }, { k: 'price', label: 'Price', r: 1, f: fmt.money }, { k: 'stock', label: 'Stock', r: 1 }, { k: 'views', label: 'Views', r: 1 }, { k: 'wishlist', label: 'Wishlist', r: 1 }, { k: 'add_to_cart', label: 'Add to cart', r: 1 }, { k: 'view_to_cart', label: 'View→cart %', r: 1 }, { k: 'units_sold', label: 'Sold', r: 1 }, { k: 'revenue', label: 'Revenue', r: 1, f: fmt.money }, { k: 'waiting_back_in_stock', label: 'Waiting for restock', r: 1 }, { label: '', html: (p) => (can ? `<button class="btn sm" data-edit="${esc(p.id)}">Edit</button> <button class="btn sm danger" data-del="${esc(p.id)}" data-name="${esc(p.name)}">Delete</button>` : '') }], rows)}
+    ${table([{ k: 'name', label: 'Product' }, { k: 'family', label: 'Family' }, { label: 'Shop', html: (p) => (p.active ? pill('visible', 'g') : pill('hidden')) }, { k: 'price', label: 'Price', r: 1, f: fmt.money }, { k: 'stock', label: 'Stock', r: 1 }, { k: 'views', label: 'Views', r: 1 }, { k: 'wishlist', label: 'Wishlist', r: 1 }, { k: 'add_to_cart', label: 'Add to cart', r: 1 }, { k: 'view_to_cart', label: 'View→cart %', r: 1 }, { k: 'units_sold', label: 'Sold', r: 1 }, { k: 'revenue', label: 'Revenue', r: 1, f: fmt.money }, { k: 'waiting_back_in_stock', label: 'Waiting for restock', r: 1 }, { label: '', html: (p) => (can ? `<button class="btn sm" data-edit="${esc(p.id)}">Edit</button>` : '') }], rows)}
     <p class="muted">Raising stock from 0 queues back-in-stock notifications to customers who asked to be told. Products you hide stay in the data but disappear from the shop.</p>`;
   const add = $('#padd'); if (add) add.onclick = () => productForm(null, rerun);
   $$('[data-edit]').forEach((b) => (b.onclick = () => productForm(b.dataset.edit, rerun)));
-  $$('[data-del]').forEach((b) => (b.onclick = async () => {
-    if (!confirm(`Delete "${b.dataset.name}" permanently?\n\nIt disappears from the shop, bags and wishlists. Past orders and analytics history are kept.\nTo only hide it, use Edit and set Shop to hidden.`)) return;
-    try { await api('/products/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); rerun(); } catch (e) { alert(e.message); }
-  }));
 }) };
 
 // ================= 5. Customer profiles =================

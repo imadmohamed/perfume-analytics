@@ -42,4 +42,3 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}tr.click{cursor:poi
 /* the hidden attribute must win over display:flex on #app (otherwise the empty app shell shows under the login form) */
 [hidden]{display:none!important}
 
-.btn.danger{color:#b3261e;border-color:#e3b5b1}.btn.danger:hover{background:#b3261e;color:#fff;border-color:#b3261e}
