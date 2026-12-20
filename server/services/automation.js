@@ -1,0 +1,246 @@
+'use strict';
+// Marketing automation. Every marketing message is gated by (1) the customer's per-channel opt-in, re-checked at SEND time,
+// (2) the suppression list, (3) a frequency cap and (4) a quiet-hours send window. Anonymous visitors are never contacted.
+const db = require('../db');
+const C = require('../crypto');
+const cfg = require('../config');
+const S = require('./settings');
+const crm = require('./crm');
+const commerce = require('./commerce');
+
+const origin = () => cfg.STORE_ORIGIN || `http://localhost:${cfg.PORT}`;
+const DEFAULT_TEMPLATES = {
+  'abandoned_cart.email': ['Still thinking it over, {{first_name}}?', 'Hi {{first_name}},\n\nYou left these in your bag at {{shop_name}}:\n\n{{items}}\n\nPick up where you left off: {{recover_url}}\n\nYou might also like:\n{{recommendations}}\n'],
+  'abandoned_cart.sms': ['', '{{shop_name}}: your bag is waiting ({{items_short}}). Complete your order: {{recover_url}}'],
+  'abandoned_cart.whatsapp': ['', 'Hi {{first_name}}, you left {{items_short}} in your bag at {{shop_name}}. Complete your order here: {{recover_url}}'],
+  'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
+  'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
+  'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
+  'back_in_stock.whatsapp': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
+  'retention.email': ['We miss you, {{first_name}}', 'Hi {{first_name}},\n\nIt has been a while. Here are some fragrances picked for you:\n{{recommendations}}\n\nVisit us: {{shop_url}}'],
+  'retention.sms': ['', '{{shop_name}}: we picked a few fragrances for you: {{shop_url}}'],
+  'retention.whatsapp': ['', 'Hi {{first_name}}, we picked a few fragrances for you: {{shop_url}}'],
+};
+function seedTemplates() {
+  for (const [k, [subject, body]] of Object.entries(DEFAULT_TEMPLATES)) {
+    db.run('INSERT OR IGNORE INTO message_templates(key,channel,subject,body,updated_at) VALUES(?,?,?,?,?)', k, k.split('.')[1], subject, body, Date.now());
+  }
+}
+const render = (t, vars) => String(t || '').replace(/\{\{(\w+)\}\}/g, (_, k) => (vars[k] ?? ''));
+const template = (kind, ch) => db.get('SELECT * FROM message_templates WHERE key=?', `${kind}.${ch}`);
+
+function contactOf(c, ch) {
+  if (!c || c.status !== 'active') return null;
+  if (ch === 'email' && c.consent_email) return C.decrypt(c.email_enc);
+  if ((ch === 'sms' && c.consent_sms) || (ch === 'whatsapp' && c.consent_whatsapp)) return c.phone_enc ? C.decrypt(c.phone_enc) : null;
+  return null;
+}
+const suppressed = (ch, addr) => !!db.get('SELECT 1 x FROM suppressions WHERE channel=? AND address_hash=?', ch, C.blind(ch === 'email' ? C.normEmail(addr) : C.normPhone(addr)));
+function bestChannel(c, priority) {
+  for (const ch of priority) { const a = contactOf(c, ch); if (a && !suppressed(ch, a)) return ch; }
+  return null;
+}
+function recsText(owners, n, exclude = []) {
+  const r = commerce.recommend(owners, n, exclude);
+  return r.items.map((p) => `- ${p.name} (${p.family}) ${p.currency} ${p.price}: ${origin()}/product/${p.id}?utm_source=crm&utm_medium=email&utm_campaign=recommendations`).join('\n');
+}
+function ownersFor(customerId) {
+  const o = [['c', customerId]]; for (const v of db.all('SELECT id FROM visitors WHERE customer_id=?', customerId)) o.push(['v', v.id]); return o;
+}
+function baseVars(c) {
+  const first = (C.decrypt(c.name_enc) || '').split(' ')[0] || 'there';
+  return { first_name: first, shop_name: 'Maison Oud', shop_url: `${origin()}/?utm_source=crm&utm_medium=email&utm_campaign=retention`, unsubscribe_url: `${origin()}/api/store/unsubscribe?t=${c.unsub_token}` };
+}
+
+function enqueue({ customerId = null, channel, kind, subject, body, ref = null, dedupeKey, campaignId = null, scheduledAt = Date.now() }) {
+  const r = db.run('INSERT OR IGNORE INTO outbox(ts,customer_id,channel,kind,campaign_id,ref,subject,body,status,dedupe_key,scheduled_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+    Date.now(), customerId, channel, kind, campaignId, ref, subject, body, 'queued', dedupeKey, scheduledAt);
+  return r.changes > 0;
+}
+function withFooter(ch, body, vars) {
+  if (ch === 'email') return `${body}\n\n--\nYou are receiving this because you opted in to marketing emails from ${vars.shop_name}. Unsubscribe: ${vars.unsubscribe_url}`;
+  if (ch === 'sms') return `${body} Reply STOP to opt out.`;
+  return `${body} Reply STOP to opt out.`;
+}
+
+// ---------- triggers ----------
+function onRegistered(customerId) {
+  if (!S.get('automation').welcome.enabled) return;
+  const c = db.get('SELECT * FROM customers WHERE id=?', customerId);
+  if (!c || !contactOf(c, 'email')) return;
+  const t = template('welcome', 'email'); if (!t) return;
+  const v = { ...baseVars(c), recommendations: recsText(ownersFor(customerId), S.get('automation').recommendations_count) };
+  enqueue({ customerId, channel: 'email', kind: 'welcome', subject: render(t.subject, v), body: withFooter('email', render(t.body, v), v), dedupeKey: `welcome:${customerId}` });
+}
+function onRestock(productId) {
+  if (!S.get('automation').back_in_stock.enabled) return 0;
+  const p = db.get('SELECT * FROM products WHERE id=?', productId); if (!p) return 0;
+  let n = 0;
+  for (const s of db.all('SELECT * FROM back_in_stock WHERE product_id=? AND notified_at IS NULL', productId)) {
+    const ch = s.channel || 'email';
+    const c = s.customer_id ? db.get('SELECT * FROM customers WHERE id=?', s.customer_id) : null;
+    // A back-in-stock request is something the person asked for (one-off service notice). For SMS/WhatsApp we still need that channel's opt-in.
+    if (ch !== 'email' && !(c && contactOf(c, ch))) continue;
+    const t = template('back_in_stock', ch); if (!t) continue;
+    const v = { first_name: c ? baseVars(c).first_name : 'there', shop_name: 'Maison Oud', product_name: p.name, product_url: `${origin()}/product/${p.id}?utm_source=crm&utm_medium=${ch}&utm_campaign=back_in_stock` };
+    if (enqueue({ customerId: s.customer_id, channel: ch, kind: 'back_in_stock', ref: 'bis:' + s.id, subject: render(t.subject, v), body: render(t.body, v) + (ch === 'email' ? '\n\n(You asked us to notify you once. No further emails will be sent from this request.)' : ''), dedupeKey: `bis:${s.id}` })) n++;
+    db.run('UPDATE back_in_stock SET notified_at=? WHERE id=?', Date.now(), s.id);
+  }
+  return n;
+}
+
+// ---------- scheduled jobs ----------
+function markAbandonments() {
+  const seg = S.get('segments'), now = Date.now();
+  let carts = 0, checkouts = 0;
+  for (const c of db.all(`SELECT c.* FROM carts c WHERE c.status='open' AND c.updated_at < ? AND EXISTS(SELECT 1 FROM cart_items i WHERE i.cart_id=c.id)`, now - seg.cart_abandon_minutes * 60000)) {
+    db.run("UPDATE carts SET status='abandoned', abandoned_at=? WHERE id=?", now, c.id);
+    emitSystemEvent(c.visitor_id, c.customer_id, 'cart_abandoned', `cabn_${c.id}_${c.updated_at}`, { cart_id: c.id, value: db.get('SELECT SUM(qty*price) v FROM cart_items WHERE cart_id=?', c.id).v });
+    carts++;
+  }
+  for (const k of db.all(`SELECT * FROM checkouts WHERE status='started' AND updated_at < ?`, now - seg.checkout_abandon_minutes * 60000)) {
+    const cart = db.get('SELECT status FROM carts WHERE id=?', k.cart_id);
+    if (cart && cart.status === 'converted') { db.run("UPDATE checkouts SET status='completed' WHERE id=?", k.id); continue; }
+    db.run("UPDATE checkouts SET status='abandoned', abandoned_at=? WHERE id=?", now, k.id);
+    emitSystemEvent(k.visitor_id, k.customer_id, 'checkout_abandoned', `kabn_${k.id}`, { checkout_id: k.id, value: k.value, step: k.step }, k.session_id);
+    checkouts++;
+  }
+  return { carts, checkouts };
+}
+// system events are recorded only for visitors who currently consent to analytics
+function emitSystemEvent(visitorId, customerId, name, eventId, props, sessionId = null) {
+  if (!visitorId) return;
+  const v = db.get('SELECT consent_analytics, customer_id FROM visitors WHERE id=?', visitorId);
+  if (!v?.consent_analytics) return;
+  const sid = sessionId || db.get('SELECT id FROM sessions WHERE visitor_id=? ORDER BY last_activity DESC LIMIT 1', visitorId)?.id || null;
+  db.run('INSERT OR IGNORE INTO events(event_id,ts,visitor_id,session_id,customer_id,name,props,origin) VALUES(?,?,?,?,?,?,?,?)', eventId, Date.now(), visitorId, sid, v.customer_id || null, name, JSON.stringify(props), 'system');
+}
+
+function queueCartReminders({ onlyCart = null, force = false } = {}) {
+  const a = S.get('automation');
+  if (!a.abandoned_cart.enabled) return 0;
+  let n = 0;
+  for (const cart of db.all("SELECT * FROM carts WHERE status='abandoned' AND customer_id IS NOT NULL AND reminders_sent < ? AND (? IS NULL OR id=?)", a.abandoned_cart.delays_hours.length + (force ? 5 : 0), onlyCart, onlyCart)) {
+    const delay = (a.abandoned_cart.delays_hours[cart.reminders_sent] ?? 0) * 3600000;
+    if (!force && Date.now() < cart.updated_at + delay) continue;
+    const c = db.get('SELECT * FROM customers WHERE id=?', cart.customer_id);
+    const ch = bestChannel(c, a.abandoned_cart.channel_priority);
+    if (!ch) continue;
+    const items = db.all('SELECT i.qty, i.price, p.name, i.product_id FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=?', cart.id);
+    if (!items.length) continue;
+    const t = template('abandoned_cart', ch); if (!t) continue;
+    const v = { ...baseVars(c),
+      items: items.map((i) => `- ${i.qty} x ${i.name} (${S.get('currency')} ${i.price})`).join('\n'), items_short: items.map((i) => i.name).slice(0, 2).join(', ') + (items.length > 2 ? '…' : ''),
+      recover_url: `${origin()}/api/store/cart/recover?token=${cart.recovery_token}&utm_source=crm&utm_medium=${ch}&utm_campaign=abandoned_cart`,
+      recommendations: recsText(ownersFor(c.id), S.get('automation').recommendations_count, items.map((i) => i.product_id)) };
+    if (enqueue({ customerId: c.id, channel: ch, kind: 'abandoned_cart', ref: 'cart:' + cart.id, subject: render(t.subject, v), body: withFooter(ch, render(t.body, v), v), dedupeKey: `cart:${cart.id}:${cart.reminders_sent}` })) {
+      db.run('UPDATE carts SET reminders_sent=reminders_sent+1, last_reminder_at=? WHERE id=?', Date.now(), cart.id); n++;
+    }
+  }
+  return n;
+}
+function queueRetention() {
+  const a = S.get('automation').retention;
+  if (!a.enabled) return 0;
+  let n = 0; const now = Date.now();
+  for (const c of db.all(`SELECT c.*, (SELECT MAX(created_at) FROM orders o WHERE o.customer_id=c.id AND o.status<>'cancelled') last_order FROM customers c WHERE c.status='active' AND (c.consent_email OR c.consent_sms OR c.consent_whatsapp)`)) {
+    if (!c.last_order || now - c.last_order < a.after_days * 86400000) continue;
+    if (db.get("SELECT 1 x FROM outbox WHERE customer_id=? AND kind='retention' AND ts>? AND status IN ('queued','sent','dry_run')", c.id, now - a.cooldown_days * 86400000)) continue;
+    const open = db.get("SELECT 1 x FROM carts WHERE customer_id=? AND status IN ('open','abandoned') AND updated_at>?", c.id, now - 7 * 86400000);
+    if (open) continue;
+    const ch = bestChannel(c, S.get('automation').abandoned_cart.channel_priority.slice().sort((x, y) => (x === 'email' ? -1 : y === 'email' ? 1 : 0)));
+    if (!ch) continue;
+    const t = template('retention', ch); if (!t) continue;
+    const v = { ...baseVars(c), recommendations: recsText(ownersFor(c.id), S.get('automation').recommendations_count) };
+    if (enqueue({ customerId: c.id, channel: ch, kind: 'retention', subject: render(t.subject, v), body: withFooter(ch, render(t.body, v), v), dedupeKey: `ret:${c.id}:${Math.floor(c.last_order / 86400000)}` })) n++;
+  }
+  return n;
+}
+function sendCampaign(campaignId, by) {
+  const camp = db.get('SELECT * FROM campaigns WHERE id=?', campaignId);
+  if (!camp || camp.status === 'sent') throw crm.httpErr(400, 'Campaign not found or already sent');
+  const members = db.all("SELECT person_id FROM segment_members WHERE person_type='c' AND segment=?", camp.segment);
+  let queued = 0, skipped = 0;
+  for (const m of members) {
+    const c = db.get('SELECT * FROM customers WHERE id=?', +m.person_id);
+    const addr = contactOf(c, camp.channel);
+    if (!addr || suppressed(camp.channel, addr)) { skipped++; continue; }
+    const v = { ...baseVars(c), recommendations: recsText(ownersFor(c.id), S.get('automation').recommendations_count) };
+    if (enqueue({ customerId: c.id, channel: camp.channel, kind: 'campaign', campaignId, subject: render(camp.subject, v), body: withFooter(camp.channel, render(camp.body, v), v), dedupeKey: `camp:${campaignId}:${c.id}` })) queued++;
+  }
+  db.run("UPDATE campaigns SET status='sent', sent_at=?, recipients=? WHERE id=?", Date.now(), queued, campaignId);
+  return { queued, skipped_no_consent_or_suppressed: skipped, anonymous_visitors_excluded: db.get("SELECT COUNT(*) n FROM segment_members WHERE person_type='v' AND segment=?", camp.segment).n };
+}
+
+// ---------- delivery ----------
+const hourIn = (tz) => +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: tz }).format(new Date()) % 24;
+const MARKETING = new Set(['abandoned_cart', 'welcome', 'retention', 'campaign']);
+
+async function deliver(ch, to, subject, body) {
+  if (ch === 'email') {
+    if (!cfg.SMTP_URL) return { status: 'dry_run' };
+    const t = require('nodemailer').createTransport(cfg.SMTP_URL);
+    const r = await t.sendMail({ from: cfg.MAIL_FROM, to, subject, text: body });
+    return { status: 'sent', ref: r.messageId };
+  }
+  if (ch === 'sms') {
+    if (!cfg.TWILIO_SID || !cfg.TWILIO_TOKEN || !cfg.TWILIO_FROM) return { status: 'dry_run' };
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${cfg.TWILIO_SID}/Messages.json`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${cfg.TWILIO_SID}:${cfg.TWILIO_TOKEN}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: to, From: cfg.TWILIO_FROM, Body: body }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.message || 'Twilio error');
+    return { status: 'sent', ref: j.sid };
+  }
+  if (ch === 'whatsapp') {
+    if (!cfg.WHATSAPP_TOKEN || !cfg.WHATSAPP_PHONE_ID) return { status: 'dry_run' };
+    const tpl = process.env.WHATSAPP_TEMPLATE;
+    const payload = tpl ? { messaging_product: 'whatsapp', to: to.replace('+', ''), type: 'template', template: { name: tpl, language: { code: 'en' }, components: [{ type: 'body', parameters: [{ type: 'text', text: body.slice(0, 900) }] }] } }
+      : { messaging_product: 'whatsapp', to: to.replace('+', ''), type: 'text', text: { body } };
+    const r = await fetch(`https://graph.facebook.com/v21.0/${cfg.WHATSAPP_PHONE_ID}/messages`, { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.WHATSAPP_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || 'WhatsApp error');
+    return { status: 'sent', ref: j.messages?.[0]?.id };
+  }
+  throw new Error('Unknown channel');
+}
+
+async function processOutbox(limit = 30) {
+  const a = S.get('automation'), tz = S.get('timezone');
+  const rows = db.all("SELECT * FROM outbox WHERE status='queued' AND scheduled_at<=? ORDER BY id LIMIT ?", Date.now(), limit);
+  let sent = 0;
+  for (const m of rows) {
+    const marketing = MARKETING.has(m.kind);
+    let to = null, c = null;
+    if (m.ref?.startsWith('bis:')) {
+      const sub = db.get('SELECT * FROM back_in_stock WHERE id=?', +m.ref.slice(4));
+      c = m.customer_id ? db.get('SELECT * FROM customers WHERE id=?', m.customer_id) : null;
+      to = m.channel === 'email' ? C.decrypt(sub?.email_enc) : (c ? contactOf(c, m.channel) : null);
+      if (to && suppressed(m.channel, to) ) to = null;
+    } else {
+      c = db.get('SELECT * FROM customers WHERE id=?', m.customer_id);
+      to = contactOf(c, m.channel); // consent re-checked now, not at queue time
+      if (to && suppressed(m.channel, to)) to = null;
+    }
+    if (!to) { db.run("UPDATE outbox SET status='skipped', error='no consent / no address / suppressed at send time' WHERE id=?", m.id); continue; }
+    if (marketing) {
+      const h = hourIn(tz);
+      if (h < a.send_window.start || h >= a.send_window.end) { db.run('UPDATE outbox SET scheduled_at=? WHERE id=?', Date.now() + 30 * 60000, m.id); continue; }
+      const recent = db.get("SELECT 1 x FROM outbox WHERE customer_id=? AND id<>? AND kind IN ('abandoned_cart','welcome','retention','campaign') AND status IN ('sent','dry_run') AND sent_at>?", m.customer_id, m.id, Date.now() - a.frequency_cap_hours * 3600000);
+      if (recent) { db.run('UPDATE outbox SET scheduled_at=? WHERE id=?', Date.now() + 3600000, m.id); continue; }
+    }
+    try {
+      const r = await deliver(m.channel, to, m.subject, m.body);
+      db.run('UPDATE outbox SET status=?, sent_at=?, provider_ref=? WHERE id=?', r.status, Date.now(), r.ref || null, m.id); sent++;
+    } catch (e) { db.run("UPDATE outbox SET status='failed', error=? WHERE id=?", String(e.message).slice(0, 300), m.id); }
+  }
+  return sent;
+}
+
+function unsubscribe(token, channel) {
+  const c = db.get('SELECT * FROM customers WHERE unsub_token=?', token);
+  if (!c) return false;
+  const chs = channel && ['email', 'sms', 'whatsapp'].includes(channel) ? [channel] : ['email', 'sms', 'whatsapp'];
+  const consents = {}; for (const ch of chs) consents[ch] = false;
+  crm.setConsents(c.id, consents, 'unsubscribe_link');
+  if (chs.includes('email')) db.run("INSERT OR REPLACE INTO suppressions(channel,address_hash,ts,reason) VALUES('email',?,?,'unsubscribe')", C.blind(C.normEmail(C.decrypt(c.email_enc))), Date.now());
+  return true;
+}
+
+module.exports = { seedTemplates, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

@@ -1,0 +1,190 @@
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const H = require('./helpers');
+const { Client, db, pv } = H;
+const ALL = { analytics: true, recording: true, marketing: true, personalisation: true };
+before(H.start); after(H.stop);
+const count = (sql, ...a) => db.get(sql, ...a).n;
+
+test('no tracking happens before the visitor gives analytics consent', async () => {
+  const c = new Client();
+  const r = await c.collect([pv('/')]);
+  assert.equal(r.json.ok, false);
+  assert.equal(c.jar.pa_vid, undefined, 'no visitor cookie before consent');
+  const rej = new Client(); await rej.consent({ analytics: false, recording: false, marketing: false, personalisation: false });
+  assert.equal((await rej.collect([pv('/')])).json.ok, false, 'reject-all means nothing is stored');
+});
+
+test('Global Privacy Control forces marketing consent off', async () => {
+  const c = new Client({ 'sec-gpc': '1' });
+  const r = await c.consent(ALL);
+  assert.equal(r.json.marketing, false); assert.equal(r.json.analytics, true);
+});
+
+test('with consent: server issues cookies, geo/UA are derived, raw IP is never stored', async () => {
+  const c = new Client({ 'x-forwarded-for': '86.98.10.77' }); await c.consent(ALL);
+  const r = await c.collect([pv('/?utm_source=newsletter&utm_medium=email&utm_campaign=eid')]);
+  assert.equal(r.json.ok, true); assert.ok(c.jar.pa_vid && c.jar.pa_sid);
+  const s = db.get('SELECT * FROM sessions WHERE id=?', r.json.sid);
+  assert.equal(s.campaign, 'eid'); assert.equal(s.channel, 'Email'); assert.equal(s.browser, 'Chrome');
+  const dump = JSON.stringify(db.all("SELECT * FROM sessions")) + JSON.stringify(db.all('SELECT * FROM visitors'));
+  assert.ok(!dump.includes('86.98.10.77'), 'IP address must not be persisted');
+});
+
+test('browser cannot forge business events (purchase, add_to_cart...)', async () => {
+  const c = new Client(); await c.consent(ALL);
+  await c.collect([pv('/'), { t: 'ev', name: 'purchase', path: '/', props: { value: 99999 } }, { t: 'ev', name: 'add_to_cart', path: '/', props: { product_id: 'x' } }, { t: 'ev', name: 'view_item', path: '/product/x', props: { product_id: 'noor-al-layl' } }]);
+  const vid = c.jar.pa_vid;
+  assert.equal(count("SELECT COUNT(*) n FROM events WHERE visitor_id=? AND name IN ('purchase','add_to_cart')", vid), 0);
+  assert.equal(count("SELECT COUNT(*) n FROM events WHERE visitor_id=? AND name='view_item'", vid), 1);
+});
+
+test('duplicate event_id is stored once', async () => {
+  const c = new Client(); await c.consent(ALL);
+  const e = { t: 'ev', name: 'view_item', path: '/product/noor-al-layl', id: 'dup_event_' + Date.now(), props: { product_id: 'noor-al-layl' } };
+  await c.collect([pv('/'), e]); await c.collect([e]);
+  assert.equal(count('SELECT COUNT(*) n FROM events WHERE event_id=?', e.id), 1);
+});
+
+test('server-side purchase: stock decrements, attribution is snapshotted, purchase event is stored', async () => {
+  const c = new Client(); await c.consent(ALL);
+  await c.collect([pv('/?utm_source=google&utm_medium=cpc&utm_campaign=brand&gclid=zz1')]);
+  const before = db.get("SELECT stock FROM products WHERE id='noor-al-layl'").stock;
+  assert.equal((await c.post('/api/store/cart/items', { product_id: 'noor-al-layl', qty: 2 })).status, 200);
+  const o = await c.post('/api/store/checkout/complete', { name: 'Test Buyer', email: 'buyer1@example.com', phone: '+971500000001', address: { line1: 'a', city: 'Dubai' }, payment_method: 'cod', consents: { email: true } });
+  assert.equal(o.status, 200, o.text);
+  assert.equal(db.get("SELECT stock FROM products WHERE id='noor-al-layl'").stock, before - 2);
+  const ord = db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1');
+  assert.equal(ord.ft_campaign, 'brand'); assert.equal(ord.lt_source, 'google');
+  assert.equal(count("SELECT COUNT(*) n FROM events WHERE name='purchase' AND visitor_id=?", c.jar.pa_vid), 1);
+  db.run("UPDATE products SET stock=2, active=1 WHERE id='cuir-andalou'");
+  assert.equal((await c.post('/api/store/cart/items', { product_id: 'cuir-andalou', qty: 5 })).status, 409, 'cannot oversell');
+});
+
+test('identity linking only with personalisation consent; unlinks on withdrawal', async () => {
+  const noP = new Client(); await noP.consent({ analytics: true, recording: false, marketing: false, personalisation: false });
+  await noP.collect([pv('/')]);
+  await noP.post('/api/store/auth/register', { name: 'No Link', email: 'nolink@example.com', password: 'longpassword1' });
+  const cid1 = db.get("SELECT id FROM customers WHERE email_hash IS NOT NULL ORDER BY id DESC LIMIT 1").id;
+  assert.equal(count('SELECT COUNT(*) n FROM visitors WHERE customer_id=?', cid1), 0, 'not linked without consent');
+
+  const yes = new Client(); await yes.consent(ALL); await yes.collect([pv('/'), { t: 'ev', name: 'view_item', path: '/product/x', props: { product_id: 'noor-al-layl' } }]);
+  const reg = await yes.post('/api/store/auth/register', { name: 'Linked', email: 'linked@example.com', password: 'longpassword1' });
+  assert.equal(reg.status, 200);
+  const cid2 = db.get('SELECT id FROM customers ORDER BY id DESC LIMIT 1').id;
+  assert.equal(count('SELECT COUNT(*) n FROM visitors WHERE customer_id=?', cid2), 1, 'linked with consent');
+  await yes.consent({ analytics: true, recording: false, marketing: false, personalisation: false });
+  assert.equal(count('SELECT COUNT(*) n FROM visitors WHERE customer_id=?', cid2), 0, 'unlinked when personalisation withdrawn');
+});
+
+test('customer PII is encrypted at rest', async () => {
+  const c = new Client(); await c.consent(ALL);
+  await c.post('/api/store/auth/register', { name: 'Zainab Plaintext Probe', email: 'zprobe@example.com', phone: '+971509998877', password: 'longpassword1' });
+  db.exec?.('PRAGMA wal_checkpoint(TRUNCATE)');
+  let blob = ''; for (const f of fs.readdirSync(H.dir)) if (/\.db(-wal)?$/.test(f) || f.includes('sqlite')) blob += fs.readFileSync(path.join(H.dir, f)).toString('latin1');
+  assert.ok(blob.length > 1000, 'found database files');
+  for (const s of ['zprobe@example.com', 'Zainab Plaintext Probe', '+971509998877', 'longpassword1']) assert.ok(!blob.includes(s), s + ' is in plaintext');
+});
+
+test('recordings: needs recording consent, and typed input text is blanked by the server', async () => {
+  const no = new Client(); await no.consent({ analytics: true, recording: false, marketing: false, personalisation: false }); await no.collect([pv('/')]);
+  const r0 = await no.post('/api/t/recording', { rid: 'rec_no_consent_1', seq: 0, path: '/', events: [{ type: 3, data: { source: 5, text: 'x' } }] });
+  assert.equal(r0.json.ok, false);
+  const c = new Client(); await c.consent(ALL); await c.collect([pv('/')]);
+  const r = await c.post('/api/t/recording', { rid: 'rec_consent_0001', seq: 0, path: '/', events: [{ type: 4, data: {} }, { type: 3, data: { source: 5, text: 'my-secret-otp-123456', id: 4 } }] });
+  assert.equal(r.json.ok, true);
+  const a = await H.admin(); const got = await a.get('/api/admin/recordings/rec_consent_0001');
+  const txt = JSON.stringify(got.json);
+  assert.ok(!txt.includes('my-secret-otp'), 'typed text must never be stored');
+});
+
+test('RBAC: analyst sees masked PII and is denied sensitive routes', async () => {
+  const owner = await H.admin();
+  const mk = await owner.post('/api/admin/users', { email: 'analyst@example.com', name: 'An', role: 'analyst', password: 'analyst-password-1' });
+  assert.equal(mk.status, 200, mk.text);
+  const an = await H.admin('analyst@example.com', 'analyst-password-1');
+  assert.equal((await an.get('/api/admin/overview')).status, 200);
+  for (const u of ['/api/admin/users', '/api/admin/settings', '/api/admin/recordings', '/api/admin/audit']) assert.equal((await an.get(u)).status, 403, u + ' must be forbidden');
+  assert.equal((await an.post('/api/admin/privacy/dsr', { type: 'delete', email: 'x@example.com' })).status, 403);
+  const list = await an.get('/api/admin/customers');
+  if (list.status === 200 && list.json.rows?.length) assert.ok(!JSON.stringify(list.json.rows).includes('buyer1@example.com'), 'email must be masked for analyst');
+  assert.equal((await new Client().get('/api/admin/overview')).status, 401, 'unauthenticated');
+  const noCsrf = new Client(); noCsrf.jar = { ...an.jar };
+  assert.notEqual((await noCsrf.post('/api/admin/segments/recompute')).status, 200, 'state change needs CSRF header');
+});
+
+test('admin login locks out after repeated failures', async () => {
+  const owner = await H.admin();
+  await owner.post('/api/admin/users', { email: 'locktest@example.com', name: 'L', role: 'support', password: 'lock-test-password-1' });
+  const c = new Client({ 'x-admin-csrf': '1' });
+  for (let i = 0; i < 5; i++) await c.post('/api/admin/login', { email: 'locktest@example.com', password: 'wrong' + i });
+  const r = await c.post('/api/admin/login', { email: 'locktest@example.com', password: 'lock-test-password-1' });
+  assert.notEqual(r.status, 200, 'correct password must be refused while locked');
+});
+
+test('CSV export neutralises spreadsheet formulas', () => {
+  const U = require('../server/services/util');
+  const csv = U.toCsv([{ a: '=HYPERLINK("http://evil")', b: '+1+1', c: '@SUM(A1)', d: 'normal' }], [{ k: 'a', label: 'a' }, { k: 'b', label: 'b' }, { k: 'c', label: 'c' }, { k: 'd', label: 'd' }]);
+  const line = csv.split('\n')[1];
+  assert.ok(!/(^|,)"?[=+@]/.test(line), line);
+});
+
+test('abandonment, segments, and consent-checked reminders', async () => {
+  const owner = await H.admin();
+  const c = new Client(); await c.consent(ALL); await c.collect([pv('/')]);
+  await c.post('/api/store/auth/register', { name: 'Cart Person', email: 'cartperson@example.com', password: 'longpassword1', consents: { email: true } });
+  await c.post('/api/store/cart/items', { product_id: 'cuir-andalou', qty: 1 });
+  db.run('UPDATE carts SET updated_at=?', Date.now() - 5 * 3600e3);
+  db.run('UPDATE checkouts SET updated_at=?', Date.now() - 5 * 3600e3);
+  const j = await owner.post('/api/admin/system/run-jobs');
+  assert.equal(j.status, 200, j.text);
+  const carts = await owner.get('/api/admin/carts?status=abandoned');
+  assert.ok(carts.json.rows.length >= 1, 'abandoned cart detected from real data');
+  const q = db.all("SELECT * FROM outbox WHERE kind='abandoned_cart'");
+  assert.ok(q.length >= 1);
+  // withdraw email consent -> queued message must be cancelled / not delivered
+  await c.put('/api/store/auth/me', { consents: { email: false } });
+  await owner.post('/api/admin/system/run-jobs');
+  assert.equal(count("SELECT COUNT(*) n FROM outbox WHERE status IN ('sent','dry_run') AND customer_id=(SELECT id FROM customers WHERE name_enc IS NOT NULL ORDER BY id DESC LIMIT 1) AND kind='abandoned_cart'"), 0, 'no message after opt-out');
+});
+
+test('data export and erasure remove personal data and linked browsing', async () => {
+  const c = new Client(); await c.consent(ALL); await c.collect([pv('/')]);
+  await c.post('/api/store/auth/register', { name: 'Erase Me', email: 'eraseme@example.com', password: 'longpassword1' });
+  const ex = await c.get('/api/store/auth/export'); assert.equal(ex.status, 200); assert.ok(JSON.stringify(ex.json).includes('Erase Me'));
+  const vid = c.jar.pa_vid;
+  const del = await c.del('/api/store/auth/me', { password: 'longpassword1' }); assert.ok([200, 204].includes(del.status), del.text);
+  assert.equal(count("SELECT COUNT(*) n FROM customers WHERE email_hash=?", require('../server/crypto').blind(require('../server/crypto').normEmail('eraseme@example.com'))), 0);
+  assert.equal(count('SELECT COUNT(*) n FROM events WHERE visitor_id=? AND customer_id IS NOT NULL', vid), 0);
+});
+
+test('visitor can delete their own anonymous analytics data', async () => {
+  const c = new Client(); await c.consent(ALL); await c.collect([pv('/'), pv('/cart')]);
+  const vid = c.jar.pa_vid; assert.ok(count('SELECT COUNT(*) n FROM events WHERE visitor_id=?', vid) > 0);
+  await c.post('/api/t/forget');
+  assert.equal(count('SELECT COUNT(*) n FROM events WHERE visitor_id=?', vid), 0);
+});
+
+test('dashboard numbers equal what is in the database', async () => {
+  const owner = await H.admin();
+  const o = (await owner.get('/api/admin/overview?from=2020-01-01&to=2030-01-01')).json;
+  const orders = count("SELECT COUNT(*) n FROM orders WHERE status!='cancelled'");
+  const rev = db.get("SELECT COALESCE(SUM(total),0) n FROM orders WHERE status!='cancelled'").n;
+  const flat = JSON.stringify(o);
+  assert.ok(flat.includes(String(orders)) && flat.includes(String(rev)), 'overview orders/revenue must match DB: ' + flat.slice(0, 300));
+});
+
+test('repeat-buyer segment is computed from real orders', async () => {
+  const owner = await H.admin();
+  const c = new Client(); await c.consent(ALL); await c.collect([pv('/')]);
+  for (let i = 0; i < 2; i++) {
+    await c.post('/api/store/cart/items', { product_id: 'vanille-souk', qty: 1 });
+    const o = await c.post('/api/store/checkout/complete', { name: 'Repeat Buyer', email: 'repeat@example.com', address: { line1: 'a', city: 'Dubai' }, payment_method: 'cod' });
+    assert.equal(o.status, 200, o.text);
+  }
+  await owner.post('/api/admin/segments/recompute');
+  const m = await owner.get('/api/admin/segments/repeat_buyers/members');
+  assert.ok(m.json.total >= 1, 'repeat buyer found: ' + m.text.slice(0, 200));
+});

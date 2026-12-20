@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Checkout · Maison Oud</title><link rel="stylesheet" href="/style.css"></head>
+<body><main><h1>Checkout</h1><div id="view" class="two" style="grid-template-columns:3fr 2fr"></div></main>
+<script src="/store.js"></script>
+<script>
+layout();
+(async () => {
+  let s; try { s = await api('/checkout/start', { method: 'POST' }); } catch (e) { $('#view').innerHTML = `<div class="panel"><p>${esc(e.message)}</p><a class="btn" href="/">Back to shop</a></div>`; return; }
+  fire(s.event); // begin_checkout (server-recorded; same id used by the browser pixels)
+  const me = (await api('/auth/me')).customer, c = s.cart;
+  $('#view').innerHTML = `<form id="f" class="panel" autocomplete="on" novalidate>
+    <h3>Contact & delivery</h3>
+    ${me ? `<p class="muted sans" style="font-size:14px">Signed in as <span data-pa-mask>${esc(me.email)}</span></p>` : ''}
+    <label class="f" for="name">Full name</label><input class="t" id="name" name="name" autocomplete="name" required value="${esc(me?.name || '')}">
+    ${me ? '' : `<label class="f" for="email">Email</label><input class="t" id="email" name="email" type="email" autocomplete="email" required>`}
+    <label class="f" for="phone">Mobile number <span class="muted">(needed for SMS / WhatsApp delivery updates)</span></label><input class="t" id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+971 50 123 4567" value="${esc(me?.phone || '')}">
+    <label class="f" for="line1">Address</label><input class="t" id="line1" name="line1" autocomplete="address-line1" required>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="f" for="city">City</label><input class="t" id="city" autocomplete="address-level2" required></div><div><label class="f" for="country">Country</label><input class="t" id="country" autocomplete="country-name" value="United Arab Emirates"></div></div>
+    <h3 style="margin-top:22px">Payment</h3>
+    <div data-pa-block class="pa-block"><label class="chk"><input type="radio" name="pm" value="cod" checked> Cash on delivery</label>
+    <label class="chk"><input type="radio" name="pm" value="card_hosted"> Pay by card on our payment provider's secure page <span class="muted">(this demo confirms without charging; card details are never entered on or stored by this site)</span></label></div>
+    <h3 style="margin-top:22px">Stay in touch <span class="muted" style="font-size:14px">(optional)</span></h3>
+    <p class="muted sans" style="font-size:13px">Order updates are always sent. Marketing only if you tick a box. Withdraw any time.</p>
+    <label class="chk"><input type="checkbox" id="c-email"> Email me offers, new arrivals and bag reminders</label>
+    <label class="chk"><input type="checkbox" id="c-sms"> SMS me offers and reminders</label>
+    <label class="chk"><input type="checkbox" id="c-wa"> WhatsApp me offers and reminders</label>
+    <label class="chk"><input type="checkbox" id="c-ads"> Allow my hashed details to be used to show me relevant ads</label>
+    <div class="err" id="err" role="alert"></div><button class="btn gold" style="width:100%;margin-top:10px" id="pay">Place order · ${money(c.total, c.currency)}</button></form>
+    <div class="panel"><h3>Your bag</h3>${c.items.map((i) => `<div class="sum"><span>${i.qty} × ${esc(i.name)}</span><span>${money(i.line, c.currency)}</span></div>`).join('')}<div class="sum"><span>Delivery</span><span>${c.shipping ? money(c.shipping, c.currency) : 'Free'}</span></div><div class="sum tot"><span>Total</span><span>${money(c.total, c.currency)}</span></div></div>`;
+  let sent = false; $('#f').addEventListener('change', () => { if (!sent) { sent = true; api('/checkout/progress', { method: 'POST', body: { step: 'details' } }).catch(() => {}); } });
+  $('#f').onsubmit = async (e) => {
+    e.preventDefault(); $('#err').textContent = ''; $('#pay').disabled = true;
+    try {
+      const r = await api('/checkout/complete', { method: 'POST', body: { name: $('#name').value, email: $('#email')?.value, phone: $('#phone').value, address: { line1: $('#line1').value, city: $('#city').value, country: $('#country').value }, payment_method: $('input[name=pm]:checked').value, consents: { email: $('#c-email').checked, sms: $('#c-sms').checked, whatsapp: $('#c-wa').checked, ads: $('#c-ads').checked } } });
+      location.href = `/order/${r.order_id}?t=${encodeURIComponent(r.token)}`;
+    } catch (er) { $('#err').textContent = er.message; $('#pay').disabled = false; }
+  };
+})();
+</script><script src="/tracker.js" defer></script></body></html>

@@ -1,0 +1,177 @@
+'use strict';
+const express = require('express');
+const db = require('../db');
+const C = require('../crypto');
+const A = require('../auth');
+const S = require('../services/settings');
+const crm = require('../services/crm');
+const automation = require('../services/automation');
+const integrations = require('../services/integrations');
+const privacy = require('../services/privacy');
+const segments = require('../services/segments');
+const { h, range, page, sendCsv, pct } = require('./admin');
+
+const r = express.Router();
+r.use(express.json({ limit: '200kb' }));
+const P = A.requirePerm;
+
+// ---------- Marketing automation ----------
+r.get('/marketing/overview', P('analytics.read'), h((req, res) => {
+  const R = range(req);
+  const byKind = db.all('SELECT kind, channel, status, COUNT(*) n FROM outbox WHERE ts BETWEEN ? AND ? GROUP BY kind, channel, status', R.from, R.to);
+  const rec = db.get("SELECT COUNT(*) n, COALESCE(SUM(total),0) rev FROM orders WHERE via_reminder=1 AND created_at BETWEEN ? AND ?", R.from, R.to);
+  const optIn = db.get("SELECT COUNT(*) total, SUM(consent_email) email, SUM(consent_sms) sms, SUM(consent_whatsapp) whatsapp, SUM(consent_ads) ads, SUM(consent_profiling) profiling FROM customers WHERE status='active'");
+  res.json({ by_kind: byKind, cart_recovery: { orders: rec.n, revenue: rec.rev }, opt_in: optIn, providers: { email: process.env.SMTP_URL ? 'smtp' : 'dry-run', sms: process.env.TWILIO_SID ? 'twilio' : 'dry-run', whatsapp: process.env.WHATSAPP_TOKEN ? 'whatsapp-cloud' : 'dry-run' }, automation: S.get('automation') });
+}));
+r.get('/marketing/templates', P('analytics.read'), h((req, res) => res.json(db.all('SELECT * FROM message_templates ORDER BY key'))));
+r.put('/marketing/templates/:key', P('campaigns.manage'), h((req, res) => {
+  if (!db.get('SELECT 1 x FROM message_templates WHERE key=?', req.params.key)) return res.status(404).json({ error: 'Unknown template' });
+  db.run('UPDATE message_templates SET subject=?, body=?, updated_at=? WHERE key=?', String(req.body.subject || '').slice(0, 200), String(req.body.body || '').slice(0, 5000), Date.now(), req.params.key);
+  A.audit(req.admin, 'edit_template', req.params.key); res.json({ ok: true });
+}));
+r.get('/marketing/campaigns', P('analytics.read'), h((req, res) => res.json(db.all('SELECT c.*, (SELECT COUNT(*) FROM outbox o WHERE o.campaign_id=c.id AND o.status IN (\'sent\',\'dry_run\')) delivered FROM campaigns c ORDER BY id DESC LIMIT 100'))));
+r.post('/marketing/campaigns', P('campaigns.manage'), h((req, res) => {
+  const b = req.body || {};
+  if (!b.name || !b.body || !['email', 'sms', 'whatsapp'].includes(b.channel) || !segments.SEGMENTS.find((s) => s[0] === b.segment)) return res.status(400).json({ error: 'name, body, channel (email/sms/whatsapp) and a valid segment are required' });
+  const id = db.run('INSERT INTO campaigns(name,channel,segment,subject,body,created_by,created_at) VALUES(?,?,?,?,?,?,?)', String(b.name).slice(0, 120), b.channel, b.segment, String(b.subject || '').slice(0, 200), String(b.body).slice(0, 5000), req.admin.email, Date.now()).lastInsertRowid;
+  // preview: how many members are actually reachable
+  const members = db.all("SELECT person_id FROM segment_members WHERE person_type='c' AND segment=?", b.segment);
+  const reachable = members.filter((m) => automation.contactOf(db.get('SELECT * FROM customers WHERE id=?', +m.person_id), b.channel)).length;
+  res.json({ id, segment_customers: members.length, reachable_with_consent: reachable, anonymous_excluded: db.get("SELECT COUNT(*) n FROM segment_members WHERE person_type='v' AND segment=?", b.segment).n });
+}));
+r.post('/marketing/campaigns/:id/send', P('campaigns.manage'), h((req, res) => {
+  if (req.body?.confirm !== true) return res.status(400).json({ error: 'Send must be confirmed' });
+  const out = automation.sendCampaign(+req.params.id, req.admin.email);
+  A.audit(req.admin, 'send_campaign', String(req.params.id), out); res.json(out);
+}));
+r.get('/marketing/outbox', P('analytics.read'), h((req, res) => {
+  const pg = page(req), w = ['1=1'], p = [];
+  if (req.query.status) { w.push('o.status=?'); p.push(req.query.status); }
+  if (req.query.kind) { w.push('o.kind=?'); p.push(req.query.kind); }
+  const rows = db.all(`SELECT o.id, o.ts, o.customer_id, o.channel, o.kind, o.subject, o.status, o.sent_at, o.error, o.body FROM outbox o WHERE ${w.join(' AND ')} ORDER BY o.id DESC LIMIT ? OFFSET ?`, ...p, pg.limit, pg.offset);
+  res.json({ total: db.get(`SELECT COUNT(*) n FROM outbox o WHERE ${w.join(' AND ')}`, ...p).n, rows: rows.map((x) => ({ ...x, customer_id: x.customer_id ? crm.publicId(x.customer_id) : null })) });
+}));
+// Retargeting audiences: hashed identifiers of customers who consented to ads (consent_ads) - for Meta / Google / TikTok custom-audience upload
+const PLATFORMS = { meta: ['email', 'phone'], google: ['Email', 'Phone'], tiktok: ['EMAIL_SHA256', 'PHONE_SHA256'] };
+r.get('/marketing/audiences', P('analytics.read'), h((req, res) => {
+  const out = segments.SEGMENTS.map(([key, label]) => ({ key, label, eligible: db.get("SELECT COUNT(*) n FROM segment_members m JOIN customers c ON c.id=CAST(m.person_id AS INTEGER) WHERE m.person_type='c' AND m.segment=? AND c.status='active' AND c.consent_ads=1", key).n, total: db.get('SELECT COUNT(*) n FROM segment_members WHERE segment=?', key).n }));
+  res.json({ platforms: Object.keys(PLATFORMS), segments: out, note: 'Only identified customers with the advertising-use consent are exported. Identifiers are SHA-256 hashed after normalisation. Anonymous visitors can only be retargeted through the platforms\' own consented pixels.' });
+}));
+r.get('/marketing/audiences/:platform/:segment', P('export.pii'), h((req, res) => {
+  const cols = PLATFORMS[req.params.platform]; if (!cols) return res.status(404).json({ error: 'Unknown platform' });
+  const rows = db.all("SELECT c.* FROM segment_members m JOIN customers c ON c.id=CAST(m.person_id AS INTEGER) WHERE m.person_type='c' AND m.segment=? AND c.status='active' AND c.consent_ads=1", req.params.segment).map((c) => {
+    const em = C.decrypt(c.email_enc), ph = c.phone_enc ? C.decrypt(c.phone_enc) : '';
+    return { [cols[0]]: em ? C.sha256(C.normEmail(em)) : '', [cols[1]]: ph ? C.sha256(C.normPhone(ph).replace('+', '')) : '' };
+  });
+  sendCsv(req, res, rows, cols, `audience-${req.params.platform}-${req.params.segment}`, { pii: true });
+}));
+
+// ---------- Settings ----------
+r.get('/settings', P('settings.manage'), h((req, res) => res.json(S.forAdmin())));
+r.put('/settings/:section', P('settings.manage'), h((req, res) => {
+  const sec = req.params.section;
+  if (!(sec in S.DEFAULTS)) return res.status(404).json({ error: 'Unknown section' });
+  const val = typeof S.DEFAULTS[sec] === 'object' ? req.body : req.body?.v;
+  if (typeof S.DEFAULTS[sec] === 'object' && (typeof val !== 'object' || Array.isArray(val))) return res.status(400).json({ error: 'Invalid settings payload' });
+  if (sec === 'integrations') {
+    const id = (re, k) => { if (val[k] && !re.test(val[k])) throw crm.httpErr(400, `Invalid ${k}`); };
+    id(/^GTM-[A-Z0-9]+$/, 'gtm_id'); id(/^G-[A-Z0-9]+$/, 'ga4_id'); id(/^AW-\d+$/, 'google_ads_id'); id(/^\d{6,20}$/, 'meta_pixel_id'); id(/^[A-Z0-9]{8,30}$/, 'tiktok_pixel_id'); id(/^[a-z0-9]{6,20}$/, 'clarity_id');
+  }
+  if (sec === 'retention') for (const k of Object.keys(val)) if (!(+val[k] >= 1)) throw crm.httpErr(400, `Retention value for ${k} must be at least 1`);
+  const before = JSON.stringify(S.forAdmin()[sec]);
+  const out = S.set(sec, val);
+  A.audit(req.admin, 'edit_settings', sec, { changed: before !== JSON.stringify(S.forAdmin()[sec]) });
+  res.json(sec === 'integrations' ? S.forAdmin().integrations : out);
+}));
+r.get('/integrations/status', P('analytics.read'), h((req, res) => res.json(integrations.status())));
+r.get('/integrations/queue', P('settings.manage'), h((req, res) => {
+  const w = req.query.status ? 'WHERE status=?' : '', p = req.query.status ? [req.query.status] : [];
+  res.json(db.all(`SELECT id, platform, event_name, event_id, status, attempts, last_error, created_at, sent_at, response FROM integration_queue ${w} ORDER BY id DESC LIMIT 100`, ...p));
+}));
+r.post('/integrations/test/:platform', P('settings.manage'), h(async (req, res) => {
+  try { const out = await integrations.sendTest(req.params.platform); A.audit(req.admin, 'integration_test', req.params.platform, { ok: out.ok }); res.json(out); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+}));
+r.post('/integrations/flush', P('settings.manage'), h(async (req, res) => res.json({ processed: await integrations.flush() })));
+
+// ---------- Privacy & data ----------
+r.get('/privacy/overview', P('privacy.manage'), h((req, res) => {
+  const v = db.get('SELECT COUNT(*) total, SUM(consent_analytics) analytics, SUM(consent_recording) recording, SUM(consent_marketing) marketing, SUM(consent_personalisation) personalisation FROM visitors');
+  const latest = db.all('SELECT analytics, recording, marketing, personalisation, gpc FROM consent_log WHERE id IN (SELECT MAX(id) FROM consent_log GROUP BY consent_id)');
+  const decided = latest.length;
+  const dsr = db.all('SELECT * FROM dsr_requests ORDER BY ts DESC LIMIT 50').map((d) => ({ ...d, customer_id: d.customer_id ? crm.publicId(d.customer_id) : null, email_hash: undefined }));
+  res.json({
+    banner: { decisions: decided, accept_analytics: pct(latest.filter((x) => x.analytics).length, decided), accept_recording: pct(latest.filter((x) => x.recording).length, decided), accept_marketing: pct(latest.filter((x) => x.marketing).length, decided), accept_personalisation: pct(latest.filter((x) => x.personalisation).length, decided), gpc_signals: latest.filter((x) => x.gpc).length },
+    visitors_with_consent: v, retention: S.get('retention'), dsr, last_purge: db.get("SELECT * FROM job_runs WHERE name='purge'"),
+    storage: { events: db.get('SELECT COUNT(*) n FROM events').n, sessions: db.get('SELECT COUNT(*) n FROM sessions').n, recordings: db.get('SELECT COUNT(*) n FROM recordings').n, customers: db.get("SELECT COUNT(*) n FROM customers WHERE status='active'").n },
+    encryption: 'AES-256-GCM field-level encryption for name, email, phone, address, enquiry text; HMAC-SHA256 blind indexes for lookup; scrypt password hashes; IP addresses are never stored.',
+  });
+}));
+r.post('/privacy/dsr', P('privacy.manage'), h((req, res) => {
+  const { type, email, customer_id, confirm } = req.body || {};
+  const id = customer_id ? crm.parseId(customer_id) : db.get('SELECT id FROM customers WHERE email_hash=?', C.blind(C.normEmail(email)))?.id;
+  const c = id && db.get("SELECT * FROM customers WHERE id=? AND status='active'", id);
+  if (!c) return res.status(404).json({ error: 'No active customer matches' });
+  if (type === 'export') {
+    db.run('INSERT INTO dsr_requests(ts,customer_id,email_hash,type,status,completed_at,handled_by) VALUES(?,?,?,?,?,?,?)', Date.now(), c.id, c.email_hash, 'export', 'completed', Date.now(), req.admin.email);
+    A.audit(req.admin, 'dsr_export', crm.publicId(c.id));
+    return res.set('Content-Disposition', `attachment; filename="export-${crm.publicId(c.id)}.json"`).json(privacy.exportCustomer(c.id));
+  }
+  if (type === 'delete') {
+    if (confirm !== true) return res.status(400).json({ error: 'Deletion is permanent and must be confirmed' });
+    privacy.deleteCustomer(c.id, { by: req.admin.email }); A.audit(req.admin, 'dsr_delete', crm.publicId(c.id));
+    return res.json({ ok: true, note: 'Personal data and linked browsing history erased. Orders retained in anonymised form.' });
+  }
+  res.status(400).json({ error: 'type must be export or delete' });
+}));
+r.post('/privacy/purge', P('privacy.manage'), h((req, res) => { const out = privacy.purgeExpired(); db.run("INSERT OR REPLACE INTO job_runs(name,last_run,last_status) VALUES('purge',?,?)", Date.now(), JSON.stringify(out)); A.audit(req.admin, 'purge_now', null, out); res.json(out); }));
+r.get('/audit', P('privacy.manage'), h((req, res) => { const pg = page(req); res.json(db.all('SELECT * FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?', pg.limit, pg.offset)); }));
+
+// ---------- Users & roles ----------
+r.get('/users', P('users.manage'), h((req, res) => res.json({ roles: Object.keys(A.ROLES), users: db.all('SELECT id,email,name,role,active,last_login,created_at FROM admin_users ORDER BY id') })));
+r.post('/users', P('users.manage'), h((req, res) => {
+  const b = req.body || {};
+  if (!C.isEmail(C.normEmail(b.email)) || !A.ROLES[b.role] || String(b.password || '').length < 12) return res.status(400).json({ error: 'Valid email, role and a password of at least 12 characters are required' });
+  if (db.get('SELECT 1 x FROM admin_users WHERE email=?', C.normEmail(b.email))) return res.status(409).json({ error: 'User already exists' });
+  db.run('INSERT INTO admin_users(email,name,password_hash,role,created_at) VALUES(?,?,?,?,?)', C.normEmail(b.email), String(b.name || '').slice(0, 80), C.hashPassword(b.password), b.role, Date.now());
+  A.audit(req.admin, 'create_user', b.email, { role: b.role }); res.json({ ok: true });
+}));
+r.patch('/users/:id', P('users.manage'), h((req, res) => {
+  const u = db.get('SELECT * FROM admin_users WHERE id=?', +req.params.id); if (!u) return res.status(404).json({ error: 'Not found' });
+  const b = req.body || {};
+  if (u.id === req.admin.id && (b.active === false || (b.role && b.role !== 'owner'))) return res.status(400).json({ error: 'You cannot demote or disable yourself' });
+  if (b.role && A.ROLES[b.role]) db.run('UPDATE admin_users SET role=? WHERE id=?', b.role, u.id);
+  if (b.active !== undefined) { db.run('UPDATE admin_users SET active=? WHERE id=?', b.active ? 1 : 0, u.id); if (!b.active) db.run('DELETE FROM admin_sessions WHERE user_id=?', u.id); }
+  if (b.password) { if (String(b.password).length < 12) return res.status(400).json({ error: 'Password must be at least 12 characters' }); db.run('UPDATE admin_users SET password_hash=? WHERE id=?', C.hashPassword(b.password), u.id); db.run('DELETE FROM admin_sessions WHERE user_id=?', u.id); }
+  A.audit(req.admin, 'update_user', u.email, { role: b.role, active: b.active, password_changed: !!b.password }); res.json({ ok: true });
+}));
+r.post('/me/password', h((req, res) => {
+  const u = db.get('SELECT * FROM admin_users WHERE id=?', req.admin.id);
+  if (!C.verifyPassword(req.body?.current || '', u.password_hash) || String(req.body?.next || '').length < 12) return res.status(400).json({ error: 'Current password wrong or new password shorter than 12 characters' });
+  db.run('UPDATE admin_users SET password_hash=? WHERE id=?', C.hashPassword(req.body.next), u.id); A.audit(req.admin, 'change_password'); res.json({ ok: true });
+}));
+
+// ---------- Products / inventory (read from analytics, write stock) ----------
+r.get('/products', P('analytics.read'), h((req, res) => {
+  const R = range(req), W = [R.from, R.to];
+  const stat = (name) => Object.fromEntries(db.all('SELECT product_id p, COUNT(*) n FROM events WHERE name=? AND product_id IS NOT NULL AND ts BETWEEN ? AND ? GROUP BY product_id', name, ...W).map((x) => [x.p, x.n]));
+  const views = stat('view_item'), atc = stat('add_to_cart'), wish = stat('add_to_wishlist');
+  const sold = Object.fromEntries(db.all("SELECT i.product_id p, SUM(i.qty) q, SUM(i.qty*i.price) r FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.created_at BETWEEN ? AND ? AND o.status<>'cancelled' GROUP BY i.product_id", ...W).map((x) => [x.p, x]));
+  const waiting = Object.fromEntries(db.all('SELECT product_id p, COUNT(*) n FROM back_in_stock WHERE notified_at IS NULL GROUP BY product_id').map((x) => [x.p, x.n]));
+  const rows = db.all('SELECT * FROM products ORDER BY name').map((p) => ({ id: p.id, name: p.name, family: p.family, category: p.category, price: p.price, stock: p.stock, active: !!p.active, views: views[p.id] || 0, add_to_cart: atc[p.id] || 0, wishlist: wish[p.id] || 0, units_sold: sold[p.id]?.q || 0, revenue: sold[p.id]?.r || 0, view_to_cart: pct(atc[p.id] || 0, views[p.id] || 0), waiting_back_in_stock: waiting[p.id] || 0 }));
+  if (req.query.format === 'csv') return sendCsv(req, res, rows, ['id', 'name', 'family', 'category', 'price', 'stock', 'views', 'add_to_cart', 'wishlist', 'units_sold', 'revenue', 'view_to_cart', 'waiting_back_in_stock'], 'products');
+  res.json(rows);
+}));
+r.put('/products/:id', P('inventory.manage'), h((req, res) => {
+  const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
+  const b = req.body || {}, stock = b.stock !== undefined ? Math.max(0, parseInt(b.stock)) : p.stock;
+  if (Number.isNaN(stock)) return res.status(400).json({ error: 'stock must be a number' });
+  db.run('UPDATE products SET stock=?, price=COALESCE(?,price), active=COALESCE(?,active) WHERE id=?', stock, b.price !== undefined ? +b.price : null, b.active !== undefined ? (b.active ? 1 : 0) : null, p.id);
+  let notified = 0; if (p.stock <= 0 && stock > 0) notified = automation.onRestock(p.id);
+  A.audit(req.admin, 'edit_product', p.id, { stock, price: b.price }); res.json({ ok: true, back_in_stock_notifications_queued: notified });
+}));
+
+r.post('/system/run-jobs', P('settings.manage'), h(async (req, res) => { await require('../jobs').tick({ force: true }); A.audit(req.admin, 'run_jobs'); res.json({ ok: true, jobs: db.all('SELECT * FROM job_runs') }); }));
+r.get('/system', P('settings.manage'), h((req, res) => res.json({ jobs: db.all('SELECT * FROM job_runs'), db: { events: db.get('SELECT COUNT(*) n FROM events').n }, node: process.version })));
+
+module.exports = r;

@@ -1,0 +1,23 @@
+# Render Blueprint: New > Blueprint > connect your repo. Needs a paid plan because the database lives on a persistent disk.
+services:
+  - type: web
+    name: perfume-analytics
+    runtime: node
+    plan: starter
+    buildCommand: npm install --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: DATA_DIR, value: /var/data }
+      - { key: TRUST_PROXY, value: "1" }
+      - { key: DATA_ENCRYPTION_KEY, generateValue: true }
+      - { key: BLIND_INDEX_KEY, generateValue: true }
+      - { key: TOKEN_SIGNING_KEY, generateValue: true }
+      - { key: ADMIN_EMAIL, value: owner@example.com }   # change me
+      - { key: ADMIN_PASSWORD, sync: false }              # you type it in the Render dashboard

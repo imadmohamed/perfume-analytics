@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Account · Maison Oud</title><link rel="stylesheet" href="/style.css"></head>
+<body><main><div id="view"></div></main>
+<script src="/store.js"></script>
+<script>
+layout();
+const FAM = ['Oud', 'Floral', 'Woody', 'Amber', 'Citrus', 'Fresh', 'Aquatic', 'Gourmand', 'Leather', 'Oriental'];
+async function render() {
+  const me = (await api('/auth/me')).customer;
+  if (!me) return authForms();
+  const orders = (await api('/auth/orders')).orders, c = me.consent, pf = me.prefs || {};
+  $('#view').innerHTML = `<h1>Hello, <span data-pa-mask>${esc(me.name.split(' ')[0])}</span></h1><p class="muted sans">Customer ID <span data-pa-mask>${esc(me.customer_id)}</span></p>
+  <div class="two"><div>
+   <form class="panel" id="prof" data-pa-mask><h3>Your details</h3><label class="f">Name</label><input class="t" id="n" value="${esc(me.name)}"><label class="f">Email</label><input class="t" value="${esc(me.email)}" disabled><label class="f">Mobile</label><input class="t" id="p" value="${esc(me.phone || '')}" placeholder="+971…">
+    <h3 style="margin-top:18px">Fragrance preferences</h3><div>${FAM.map((f) => `<label class="chk" style="display:inline-flex;margin-right:12px"><input type="checkbox" class="fam" value="${f}" ${pf.families?.includes(f) ? 'checked' : ''}>${f}</label>`).join('')}</div>
+    <label class="f">Favourite notes (comma separated)</label><input class="t" id="notes" value="${esc((pf.notes || []).join(', '))}" placeholder="Rose, Oud, Vanilla">
+    <label class="f">Typically shopping for</label><select class="t" id="g"><option value="">Anyone</option>${['Women', 'Men', 'Unisex'].map((x) => `<option ${pf.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+    <button class="btn" style="margin-top:14px">Save details</button><span id="ok1" class="okmsg"></span></form>
+   <div class="panel"><h3>Orders</h3>${orders.length ? orders.map((o) => `<div class="sum"><span>${esc(o.public_id)} · ${new Date(o.created_at).toLocaleDateString()}</span><span>${money(o.total, o.currency)} · ${esc(o.status)}</span></div>`).join('') : '<p class="muted">No orders yet.</p>'}</div></div>
+  <div><form class="panel" id="cons"><h3 id="privacy">Marketing &amp; privacy choices</h3><p class="muted sans" style="font-size:13px">Each choice is separate, off unless you turn it on, and can be changed any time.</p>
+    ${[['email', 'Marketing emails'], ['sms', 'Marketing SMS'], ['whatsapp', 'Marketing WhatsApp messages'], ['ads', 'Use my hashed details for relevant ads (Meta, Google, TikTok)'], ['profiling', 'Link my browsing activity to my profile to personalise my experience']].map(([k, l]) => `<label class="chk"><input type="checkbox" data-k="${k}" ${c[k] ? 'checked' : ''}> ${l}</label>`).join('')}
+    <button class="btn" style="margin-top:10px">Save choices</button> <a class="btn alt" onclick="PA.openPreferences()" href="#">Cookie settings</a><span id="ok2" class="okmsg"></span></form>
+   <div class="panel"><h3>Your data</h3><p class="muted sans" style="font-size:14px">Download everything we hold about you, or permanently delete your account and linked browsing history.</p>
+    <a class="btn alt" href="/api/store/auth/export">Download my data (JSON)</a><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><label class="f">Confirm password to delete</label><input class="t" type="password" id="dpw" autocomplete="current-password"><button class="btn" style="background:var(--bad);border-color:var(--bad);margin-top:10px" id="del">Delete my account</button><div class="err" id="derr"></div><br><button class="btn alt" id="out">Sign out</button></div></div></div>`;
+  $('#prof').onsubmit = async (e) => { e.preventDefault(); await api('/auth/me', { method: 'PUT', body: { name: $('#n').value, phone: $('#p').value, prefs: { families: $$('.fam:checked').map((x) => x.value), notes: $('#notes').value.split(',').map((x) => x.trim()).filter(Boolean), gender: $('#g').value } } }).then(() => $('#ok1').textContent = ' Saved').catch((er) => alert(er.message)); };
+  $('#cons').onsubmit = async (e) => { e.preventDefault(); const consents = {}; $$('#cons [data-k]').forEach((i) => consents[i.dataset.k] = i.checked); await api('/auth/me', { method: 'PUT', body: { consents } }).then(() => $('#ok2').textContent = ' Saved').catch((er) => alert(er.message)); };
+  $('#out').onclick = async () => { await api('/auth/logout', { method: 'POST' }); location.reload(); };
+  $('#del').onclick = async () => { if (!confirm('This permanently deletes your account, preferences and linked browsing history. Orders are kept anonymously for accounting. Continue?')) return; try { await api('/auth/me', { method: 'DELETE', body: { password: $('#dpw').value } }); location.href = '/'; } catch (er) { $('#derr').textContent = er.message; } };
+}
+function authForms() {
+  $('#view').innerHTML = `<h1>Account</h1><div class="two"><form class="panel" id="li"><h3>Sign in</h3><label class="f">Email</label><input class="t" type="email" id="le" autocomplete="username" required><label class="f">Password</label><input class="t" type="password" id="lp" autocomplete="current-password" required><div class="err" id="lerr"></div><button class="btn" style="margin-top:12px">Sign in</button></form>
+  <form class="panel" id="re"><h3>Create an account</h3><label class="f">Full name</label><input class="t" id="rn" autocomplete="name" required><label class="f">Email</label><input class="t" type="email" id="rem" autocomplete="email" required><label class="f">Mobile (optional)</label><input class="t" id="rph" autocomplete="tel"><label class="f">Password (8+ characters)</label><input class="t" type="password" id="rp" autocomplete="new-password" minlength="8" required>
+  <label class="chk"><input type="checkbox" id="rce"> Email me offers and new arrivals</label><label class="chk"><input type="checkbox" id="rcs"> SMS me offers</label><label class="chk"><input type="checkbox" id="rcw"> WhatsApp me offers</label>
+  <div class="err" id="rerr"></div><button class="btn gold" style="margin-top:8px">Create account</button></form></div>`;
+  $('#li').onsubmit = async (e) => { e.preventDefault(); try { await api('/auth/login', { method: 'POST', body: { email: $('#le').value, password: $('#lp').value } }); location.reload(); } catch (er) { $('#lerr').textContent = er.message; } };
+  $('#re').onsubmit = async (e) => { e.preventDefault(); try { const r = await api('/auth/register', { method: 'POST', body: { name: $('#rn').value, email: $('#rem').value, phone: $('#rph').value, password: $('#rp').value, consents: { email: $('#rce').checked, sms: $('#rcs').checked, whatsapp: $('#rcw').checked } } }); fire(r.event); setTimeout(() => location.reload(), 400); } catch (er) { $('#rerr').textContent = er.message; } };
+}
+render();
+</script><script src="/tracker.js" defer></script></body></html>

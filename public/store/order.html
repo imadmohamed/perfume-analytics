@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Order confirmed · Maison Oud</title><link rel="stylesheet" href="/style.css"><meta name="pa-path" content="/order-confirmation"></head>
+<body><main><div id="view"><p class="muted">Loading…</p></div></main>
+<script src="/store.js"></script>
+<script>
+layout(); const oid = location.pathname.split('/').pop(), t = new URLSearchParams(location.search).get('t');
+(async () => {
+  try {
+    const o = await api(`/orders/${encodeURIComponent(oid)}?t=${encodeURIComponent(t || '')}`);
+    $('#view').innerHTML = `<div class="panel"><h1>Thank you for your order</h1><p>Order <b data-pa-mask>${esc(o.order_id)}</b> is confirmed. Total ${money(o.total, o.currency)} · ${o.payment_method === 'cod' ? 'cash on delivery' : 'card'}.</p>${o.items.map((i) => `<div class="sum"><span>${i.quantity} × ${esc(i.name)}</span><span>${money(i.price * i.quantity, o.currency)}</span></div>`).join('')}<br><a class="btn" href="/">Continue shopping</a></div>`;
+    fire(o.event); // purchase pixels fire with the SAME event_id as the server-side CAPI / Measurement Protocol copy
+  } catch (e) { $('#view').innerHTML = `<div class="panel"><p>${esc(e.message)}</p></div>`; }
+})();
+</script><script src="/tracker.js" defer></script></body></html>

@@ -1,0 +1,104 @@
+'use strict';
+const db = require('../db');
+const C = require('../crypto');
+const cfg = require('../config');
+const S = require('./settings');
+const scoring = require('./scoring');
+
+const BASKET = 'pa_basket'; // strictly-necessary cookie: keeps the cart/wishlist across pages. Contains a random id only.
+const parse = (j) => { try { return JSON.parse(j || '[]'); } catch { return []; } };
+
+function ensureBasket(req, res) {
+  let id = req.cookies?.[BASKET];
+  if (!id || !/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+    id = C.token(18);
+    res.cookie(BASKET, id, { httpOnly: true, sameSite: 'lax', secure: cfg.SECURE_COOKIES, maxAge: 90 * 86400000, path: '/' });
+  }
+  return id;
+}
+function newBasket(res) {
+  const id = C.token(18);
+  res.cookie(BASKET, id, { httpOnly: true, sameSite: 'lax', secure: cfg.SECURE_COOKIES, maxAge: 90 * 86400000, path: '/' });
+  return id;
+}
+
+const product = (p) => p && ({
+  id: p.id, sku: p.sku, name: p.name, brand: p.brand, category: p.category, gender: p.gender, family: p.family,
+  notes: { top: parse(p.top_notes), heart: parse(p.heart_notes), base: parse(p.base_notes) },
+  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.stock > 0, hue: p.hue, description: p.description, image: `/img/${p.id}.svg`,
+});
+
+function cartView(cartId) {
+  const cart = db.get('SELECT * FROM carts WHERE id=?', cartId);
+  const items = cart ? db.all(`SELECT i.product_id, i.qty, i.price, p.name, p.brand, p.stock, p.hue, p.currency FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? ORDER BY i.added_at`, cartId) : [];
+  const subtotal = items.reduce((a, x) => a + x.qty * x.price, 0);
+  const shipping = items.length ? (subtotal >= 500 ? 0 : 25) : 0;
+  return {
+    id: cartId, status: cart?.status || 'open', currency: S.get('currency'),
+    items: items.map((x) => ({ ...x, line: x.qty * x.price, image: `/img/${x.product_id}.svg` })),
+    count: items.reduce((a, x) => a + x.qty, 0), subtotal, shipping, total: subtotal + shipping,
+  };
+}
+
+function touchCart(cartId, { visitorId, customerId }) {
+  let cart = db.get('SELECT * FROM carts WHERE id=?', cartId);
+  const now = Date.now();
+  if (!cart) {
+    db.run('INSERT INTO carts(id,visitor_id,customer_id,status,created_at,updated_at,recovery_token) VALUES(?,?,?,?,?,?,?)', cartId, visitorId || null, customerId || null, 'open', now, now, C.token(16));
+  } else {
+    db.run("UPDATE carts SET updated_at=?, status='open', abandoned_at=NULL, visitor_id=COALESCE(?,visitor_id), customer_id=COALESCE(?,customer_id) WHERE id=?", now, visitorId || null, customerId || null, cartId);
+  }
+  return db.get('SELECT * FROM carts WHERE id=?', cartId);
+}
+
+// Personalised recommendations from decayed fragrance-family / note / category affinities.
+function recommend(owners, n = 4, excludeIds = []) {
+  const prods = db.all('SELECT * FROM products WHERE active=1 AND stock>0');
+  const aff = new Map();
+  for (const [t, id] of owners) for (const dim of ['family', 'category', 'brand', 'note']) for (const a of scoring.topAffinities(t, id, dim, 12)) aff.set(dim + '|' + a.key, (aff.get(dim + '|' + a.key) || 0) + a.score);
+  const sold = new Map(db.all('SELECT product_id, SUM(qty) q FROM order_items GROUP BY product_id').map((r) => [r.product_id, r.q]));
+  const ranked = prods.filter((p) => !excludeIds.includes(p.id)).map((p) => {
+    let s = (aff.get('family|' + p.family) || 0) + (aff.get('category|' + p.category) || 0) + (aff.get('brand|' + p.brand) || 0);
+    for (const note of [...parse(p.top_notes), ...parse(p.heart_notes), ...parse(p.base_notes)]) s += (aff.get('note|' + note) || 0) * 0.5;
+    return { p, s, pop: sold.get(p.id) || 0 };
+  });
+  const personal = aff.size > 0;
+  ranked.sort((a, b) => (personal ? b.s - a.s : 0) || b.pop - a.pop || a.p.name.localeCompare(b.p.name));
+  return { personalised: personal && ranked[0]?.s > 0, items: ranked.slice(0, n).map((r) => product(r.p)) };
+}
+
+function seedProducts() {
+  if (db.get('SELECT 1 x FROM products LIMIT 1')) return;
+  const P = (id, name, brand, category, gender, family, top, heart, base, price, size, stock, hue, description) => ({ id, name, brand, category, gender, family, top, heart, base, price, size, stock, hue, description });
+  const list = [
+    P('noor-al-layl', 'Noor al Layl', 'Maison Oud', 'Oud & Attar', 'Unisex', 'Oud', ['Saffron', 'Cardamom'], ['Oud', 'Rose'], ['Amber', 'Sandalwood'], 640, 50, 24, 20, 'A smoky night-blooming oud softened with Taif rose.'),
+    P('rose-de-sable', 'Rose de Sable', 'Maison Oud', 'Women', 'Women', 'Floral', ['Bergamot', 'Pink Pepper'], ['Damask Rose', 'Jasmine'], ['Musk', 'Patchouli'], 420, 75, 40, 350, 'Desert rose with a clean musk finish.'),
+    P('citrus-medina', 'Citrus Medina', 'Atelier Zahra', 'Unisex', 'Unisex', 'Citrus', ['Lemon', 'Bergamot', 'Mandarin'], ['Neroli', 'Mint'], ['Cedar', 'White Musk'], 290, 100, 60, 95, 'Sparkling citrus for hot days.'),
+    P('ambre-royale', 'Ambre Royale', 'Atelier Zahra', 'Niche', 'Unisex', 'Amber', ['Cinnamon', 'Orange'], ['Labdanum', 'Benzoin'], ['Amber', 'Vanilla', 'Tonka Bean'], 780, 50, 12, 28, 'Resinous, warm and enveloping.'),
+    P('velvet-vetiver', 'Velvet Vetiver', 'Maison Oud', 'Men', 'Men', 'Woody', ['Grapefruit', 'Black Pepper'], ['Vetiver', 'Cedar'], ['Oakmoss', 'Sandalwood'], 380, 100, 33, 140, 'Dry, elegant vetiver.'),
+    P('jasmin-nocturne', 'Jasmin Nocturne', 'Lumière', 'Women', 'Women', 'Floral', ['Pear', 'Peach'], ['Jasmine', 'Tuberose'], ['Vanilla', 'Musk'], 460, 50, 18, 310, 'Creamy white florals after dark.'),
+    P('marine-blanc', 'Marine Blanc', 'Lumière', 'Men', 'Men', 'Aquatic', ['Sea Salt', 'Lemon'], ['Sage', 'Lavender'], ['Driftwood', 'Ambergris'], 340, 100, 45, 200, 'Cool coastal air.'),
+    P('oud-saffron-intense', 'Oud Saffron Intense', 'Maison Oud', 'Oud & Attar', 'Unisex', 'Oud', ['Saffron', 'Nutmeg'], ['Oud', 'Leather'], ['Amber', 'Agarwood'], 1150, 50, 6, 15, 'Concentrated oud with a leather edge.'),
+    P('vanille-souk', 'Vanille Souk', 'Atelier Zahra', 'Women', 'Women', 'Gourmand', ['Cardamom', 'Date'], ['Vanilla', 'Coffee'], ['Tonka Bean', 'Caramel'], 395, 75, 28, 40, 'Spiced vanilla and roasted coffee.'),
+    P('cuir-andalou', 'Cuir Andalou', 'Lumière', 'Niche', 'Unisex', 'Leather', ['Bergamot', 'Pink Pepper'], ['Leather', 'Iris'], ['Suede', 'Patchouli'], 860, 50, 9, 25, 'Soft suede and powdered iris.'),
+    P('the-blanc', 'Thé Blanc', 'Lumière', 'Women', 'Women', 'Fresh', ['White Tea', 'Pear'], ['Lily of the Valley', 'Freesia'], ['White Musk', 'Cedar'], 310, 100, 52, 120, 'Light, clean white tea.'),
+    P('safran-bleu', 'Safran Bleu', 'Atelier Zahra', 'Men', 'Men', 'Oriental', ['Saffron', 'Bergamot'], ['Geranium', 'Cinnamon'], ['Amber', 'Cedar'], 520, 100, 21, 215, 'Saffron over cool woods.'),
+    P('bakhoor-gold', 'Bakhoor Gold', 'Maison Oud', 'Oud & Attar', 'Unisex', 'Oud', ['Incense', 'Rose'], ['Oud', 'Frankincense'], ['Sandalwood', 'Musk'], 690, 50, 0, 35, 'Incense smoke and golden oud. Currently sold out.'),
+    P('figue-matin', 'Figue du Matin', 'Lumière', 'Unisex', 'Unisex', 'Fresh', ['Fig Leaf', 'Green Tea'], ['Fig', 'Coconut'], ['Cedar', 'Sandalwood'], 360, 75, 35, 85, 'Green fig and milky woods.'),
+    P('coffret-decouverte', 'Discovery Coffret', 'Maison Oud', 'Gift Sets', 'Unisex', 'Mixed', ['Assorted'], ['Assorted'], ['Assorted'], 330, 5, 70, 45, 'Five 10 ml travel sprays to find your signature.'),
+    P('peony-poudre', 'Pivoine Poudrée', 'Atelier Zahra', 'Women', 'Women', 'Floral', ['Lychee', 'Raspberry'], ['Peony', 'Rose'], ['Musk', 'Cashmere Wood'], 405, 75, 30, 330, 'Powdery peony with soft musk.'),
+    P('noir-epice', 'Noir Épicé', 'Lumière', 'Men', 'Men', 'Oriental', ['Cardamom', 'Black Pepper'], ['Cinnamon', 'Incense'], ['Vanilla', 'Patchouli', 'Amber'], 480, 100, 26, 10, 'Dark spice and smoky amber.'),
+    P('eau-de-oasis', 'Eau d’Oasis', 'Atelier Zahra', 'Unisex', 'Unisex', 'Aquatic', ['Mint', 'Lime'], ['Water Lily', 'Jasmine'], ['White Musk', 'Moss'], 300, 100, 48, 175, 'Cool, watery green.'),
+  ];
+  db.tx(() => {
+    for (const p of list) db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      p.id, 'SKU-' + p.id.toUpperCase().slice(0, 10), p.name, p.brand, p.category, p.gender, p.family, JSON.stringify(p.top), JSON.stringify(p.heart), JSON.stringify(p.base), p.price, S.get('currency'), p.size, p.stock, p.hue, p.description, 1, Date.now());
+  });
+}
+
+function bottleSvg(p) {
+  const h = p?.hue ?? 30;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="hsl(${h},55%,78%)"/><stop offset="1" stop-color="hsl(${h},60%,42%)"/></linearGradient></defs><rect width="200" height="240" fill="hsl(${h},30%,94%)"/><rect x="82" y="28" width="36" height="30" rx="4" fill="#2b2b2b"/><rect x="90" y="56" width="20" height="14" fill="#c9a64b"/><rect x="50" y="70" width="100" height="128" rx="16" fill="url(#g)" stroke="#fff" stroke-opacity=".6"/><rect x="66" y="112" width="68" height="46" rx="3" fill="#fff" fill-opacity=".85"/><rect x="74" y="124" width="52" height="4" fill="#444"/><rect x="82" y="134" width="36" height="3" fill="#888"/><ellipse cx="100" cy="212" rx="52" ry="6" fill="#000" fill-opacity=".12"/></svg>`;
+}
+
+module.exports = { BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };
