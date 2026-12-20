@@ -48,8 +48,8 @@ function mountStore(app) {
   app.use('/api/t', cors([cfg.STORE_ORIGIN]), T.router);
   app.use('/api/store', cors([cfg.STORE_ORIGIN]), require('./routes/store'));
   app.get('/img/:id.svg', (req, res) => {
-    const p = db.get('SELECT hue FROM products WHERE id=?', req.params.id);
-    res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(commerce.bottleSvg(p));
+    const p = db.get('SELECT hue,name,brand FROM products WHERE id=?', req.params.id);
+    res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(commerce.bottleSvg(p));
   });
   // Allow the admin app (same or different origin) to frame storefront pages for the heatmap viewer
   const frame = cfg.ADMIN_ORIGIN ? `frame-ancestors 'self' ${cfg.ADMIN_ORIGIN}` : "frame-ancestors 'self'";

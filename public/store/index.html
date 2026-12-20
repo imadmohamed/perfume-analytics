@@ -1,28 +1,44 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maison Oud · Perfumes</title><link rel="stylesheet" href="/style.css"></head>
 <body>
 <main>
-  <section class="hero" id="hero"><h1>Find your signature scent</h1><p>Oud, amber, florals and fresh citrus — from Dubai-inspired houses. Browse by fragrance family or search by note.</p></section>
-  <div id="reco-wrap" hidden><h2 id="reco-title">Picked for you</h2><div class="grid" id="reco"></div><br></div>
-  <h2 id="list-title">All perfumes</h2>
-  <div class="filters" id="filters" aria-label="Filters"></div>
-  <div class="grid" id="grid" aria-live="polite"></div>
-  <p class="muted sans" id="empty" hidden>No perfumes matched. Try another note or family.</p>
+  <div class="shop">
+    <aside class="side" id="side" aria-label="Filters"></aside>
+    <section>
+      <div class="bar"><button class="filterbtn" id="filterbtn" aria-expanded="false">Filter +</button><span class="count" id="list-title">All perfumes</span>
+        <div class="sort" id="sort"><button id="sortbtn" aria-haspopup="true" aria-expanded="false">Sort by <b id="sortlabel">Popular</b> ⌄</button><div class="menu" id="sortmenu"></div></div></div>
+      <div class="grid" id="grid" aria-live="polite"></div>
+      <p class="muted mono" id="empty" hidden style="font-size:12px;letter-spacing:.1em;text-transform:uppercase">No perfumes matched. Try another note or family.</p>
+      <div id="reco-wrap" hidden style="margin-top:70px"><h2 id="reco-title">Picked for you</h2><div class="grid" id="reco"></div></div>
+    </section>
+  </div>
 </main>
 <script src="/store.js"></script>
 <script>
 layout();
 const qs = new URLSearchParams(location.search);
 const f = { q: qs.get('q') || '', family: qs.get('family') || '', category: qs.get('category') || '', sort: '' };
-let logSearch = qs.get('s') === '1';
+let logSearch = qs.get('s') === '1', facets = null;
+const SORTS = [['', 'Name'], ['price_asc', 'Price: low to high'], ['price_desc', 'Price: high to low']];
+function renderSide() {
+  const grp = (key, title, list) => `<div class="grp ${f[key] ? 'open' : ''}"><button aria-expanded="${!!f[key]}">${title}</button><div class="opts"><a data-k="${key}" data-v="" class="${f[key] ? '' : 'on'}">All</a>${list.map((x) => `<a data-k="${key}" data-v="${esc(x)}" class="${f[key] === x ? 'on' : ''}">${esc(x)}</a>`).join('')}</div></div>`;
+  $('#side').innerHTML = grp('category', 'Perfume', facets.categories) + grp('family', 'Fragrance family', facets.families);
+}
+function renderSort() {
+  $('#sortmenu').innerHTML = SORTS.map(([v, l]) => `<a data-v="${v}" class="${f.sort === v ? 'on' : ''}">${l}</a>`).join('');
+  $('#sortlabel').textContent = SORTS.find((x) => x[0] === f.sort)[1];
+}
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('.side .grp > button'); if (g) { const o = g.parentNode.classList.toggle('open'); g.setAttribute('aria-expanded', o); return; }
+  const o = e.target.closest('.side .opts a'); if (o) { f[o.dataset.k] = o.dataset.v; renderSide(); load(true); $('#side').classList.remove('open'); return; }
+  if (e.target.closest('#sortbtn')) { const op = $('#sort').classList.toggle('open'); $('#sortbtn').setAttribute('aria-expanded', op); return; }
+  const s = e.target.closest('#sortmenu a'); if (s) { f.sort = s.dataset.v; renderSort(); $('#sort').classList.remove('open'); load(false); return; }
+  if (e.target.closest('#filterbtn')) { const op = $('#side').classList.toggle('open'); $('#filterbtn').setAttribute('aria-expanded', op); $('#filterbtn').textContent = op ? 'Filter –' : 'Filter +'; return; }
+  if (!e.target.closest('#sort')) $('#sort').classList.remove('open');
+});
 (async () => {
   await loadWishlist(); bindCards(document.body);
-  const facets = await api('/facets');
-  $('#filters').innerHTML = `<select id="fam" aria-label="Fragrance family"><option value="">All families</option>${facets.families.map((x) => `<option ${f.family === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-    <select id="cat" aria-label="Category"><option value="">All categories</option>${facets.categories.map((x) => `<option ${f.category === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-    <select id="sort" aria-label="Sort"><option value="">Name</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option></select>`;
-  $('#fam').onchange = (e) => { f.family = e.target.value; load(true); }; $('#cat').onchange = (e) => { f.category = e.target.value; load(true); }; $('#sort').onchange = (e) => { f.sort = e.target.value; load(false); };
-  load(false);
-  const rec = await api('/recommendations?n=4'); // personalised only if the visitor opted in to personalisation; otherwise best-sellers
+  facets = await api('/facets'); renderSide(); renderSort(); load(false);
+  const rec = await api('/recommendations?n=3'); // personalised only if the visitor opted in to personalisation; otherwise best-sellers
   if (rec.items.length) { $('#reco-wrap').hidden = false; $('#reco-title').textContent = rec.personalised ? 'Picked for you' : 'Popular right now'; $('#reco').innerHTML = rec.items.map(card).join(''); }
 })();
 async function load(isFilter) {
@@ -31,8 +47,10 @@ async function load(isFilter) {
   const r = await api('/products?' + p);
   if (logSearch && f.q) { fire(r.event); logSearch = false; history.replaceState(null, '', '/?q=' + encodeURIComponent(f.q)); }
   if (isFilter && window.PA) PA.track('view_item_list', { list: 'filter', family: f.family || undefined, category: f.category || undefined });
-  $('#list-title').textContent = f.q ? `Results for “${f.q}” (${r.products.length})` : f.family ? `${f.family} perfumes` : f.category ? f.category : 'All perfumes';
-  $('#grid').innerHTML = r.products.map(card).join(''); $('#empty').hidden = r.products.length > 0;
+  $('#list-title').textContent = f.q ? `Results for “${f.q}” · ${r.products.length}` : f.family ? `${f.family} · ${r.products.length}` : f.category ? `${f.category} · ${r.products.length}` : `All perfumes · ${r.products.length}`;
+  const intro = !f.q && !f.family && !f.category ? `<div class="introtile"><span>Maison Oud's perfume collection spans oud, amber, fresh florals and bright citrus. Browse by family or search by note.</span></div>` : '';
+  const items = r.products.map(card); if (intro && items.length > 2) items.splice(2, 0, intro); else if (intro) items.push(intro);
+  $('#grid').innerHTML = items.join(''); $('#empty').hidden = r.products.length > 0;
   if (!isFilter && window.PA && (f.family || f.category) && !load.once) { load.once = 1; PA.onReady(() => PA.track('view_item_list', { list: 'landing', family: f.family || undefined, category: f.category || undefined })); }
 }
 </script>

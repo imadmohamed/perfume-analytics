@@ -2,7 +2,7 @@
 <script>/* expose the product id to the analytics SDK before it starts */
 (function(){var id=location.pathname.split('/').pop();var m=document.createElement('meta');m.name='pa-product';m.content=id;document.head.appendChild(m);})();</script></head>
 <body>
-<main><div id="view" class="two" aria-live="polite"><p class="muted">Loading…</p></div><section id="more" hidden><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
+<main><div id="view" class="two" aria-live="polite"><p class="muted">Loading…</p></div><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
 <script src="/store.js"></script>
 <script>
 layout(); const pid = location.pathname.split('/').pop();
@@ -11,11 +11,11 @@ layout(); const pid = location.pathname.split('/').pop();
   let r; try { r = await api('/products/' + encodeURIComponent(pid)); } catch { $('#view').innerHTML = '<p>Product not found. <a href="/">Back to shop</a></p>'; return; }
   const p = r.product; document.title = p.name + ' · Maison Oud';
   const pyr = (t, a) => `<div><b>${t}</b>${a.map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>`;
-  $('#view').innerHTML = `<div><img src="${esc(p.image)}" alt="${esc(p.name)}" style="width:100%;border-radius:12px;border:1px solid var(--line)"></div>
-   <div data-pid="${esc(p.id)}"><div class="muted sans" style="text-transform:uppercase;letter-spacing:.1em;font-size:12px">${esc(p.brand)} · ${esc(p.category)}</div><h1 style="font-size:36px">${esc(p.name)}</h1>
+  $('#view').innerHTML = `<div class="pimg"><img src="${esc(p.image)}" alt="${esc(p.name)}"></div>
+   <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px">${esc(p.brand)} · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>
    <p><span class="tag">${esc(p.family)} family</span><span class="tag">${esc(p.size_ml)} ml</span>${p.in_stock ? (p.stock < 10 ? `<span class="tag">Only ${p.stock} left</span>` : '') : '<span class="tag out">Sold out</span>'}</p>
    <p>${esc(p.description)}</p><div class="pyr">${pyr('Top', p.notes.top)}${pyr('Heart', p.notes.heart)}${pyr('Base', p.notes.base)}</div>
-   <p style="font:600 26px system-ui;margin:20px 0">${money(p.price, p.currency)}</p>
+   <p style="font:400 18px var(--mono);letter-spacing:.06em;margin:22px 0">${money(p.price, p.currency)}</p>
    ${p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn gold" data-act="add" data-pa-id="add-main" style="flex:1">Add to bag</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">${wished.has(p.id) ? '♥ Saved' : '♡ Wishlist'}</button></div>`
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
    </div>`;
