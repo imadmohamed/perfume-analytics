@@ -47,7 +47,7 @@ function bindDateControls(rerender) {
 }
 
 // ---------- UI building blocks ----------
-const kpi = (l, v, s = '') => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+const kpi = (l, v, s = '', dot = false) => `<div class="kpi"><div class="l">${dot ? '<span class="live-dot"></span>' : ''}${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const card = (title, inner, extra = '') => `<div class="card ${extra}">${title ? `<h2>${title}</h2>` : ''}${inner}</div>`;
 const empty = (msg) => `<div class="empty">${msg}</div>`;
 const pill = (t, c = '') => `<span class="pill ${c}">${esc(t)}</span>`;
