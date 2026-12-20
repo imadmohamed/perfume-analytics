@@ -21,6 +21,15 @@ function audit(user, action, target, detail) {
 }
 
 function ensureOwner() {
+  // Recovery: set ADMIN_RESET=1 together with ADMIN_PASSWORD, redeploy, sign in, then remove ADMIN_RESET.
+  if (process.env.ADMIN_RESET === '1' && cfg.ADMIN_PASSWORD) {
+    const email = cfg.ADMIN_EMAIL.toLowerCase().trim(), h = C.hashPassword(cfg.ADMIN_PASSWORD.trim());
+    const u = db.get('SELECT id FROM admin_users WHERE email=?', email);
+    if (u) { db.run("UPDATE admin_users SET password_hash=?, active=1, role='owner', failed_logins=0, locked_until=0 WHERE id=?", h, u.id); db.run('DELETE FROM admin_sessions WHERE user_id=?', u.id); }
+    else db.run('INSERT INTO admin_users(email,name,password_hash,role,created_at) VALUES(?,?,?,?,?)', email, 'Owner', h, 'owner', Date.now());
+    console.warn(`[admin] ADMIN_RESET: password for ${email} was reset from ADMIN_PASSWORD. Remove ADMIN_RESET now.`);
+    return;
+  }
   if (db.get('SELECT 1 x FROM admin_users LIMIT 1')) return;
   const pw = cfg.ADMIN_PASSWORD || C.token(12);
   db.run('INSERT INTO admin_users(email,name,password_hash,role,created_at) VALUES(?,?,?,?,?)', cfg.ADMIN_EMAIL.toLowerCase(), 'Owner', C.hashPassword(pw), 'owner', Date.now());
@@ -28,10 +37,10 @@ function ensureOwner() {
 }
 
 function login(email, password) {
-  const u = db.get('SELECT * FROM admin_users WHERE email=?', String(email || '').toLowerCase());
+  const u = db.get('SELECT * FROM admin_users WHERE email=?', String(email || '').toLowerCase().trim());
   if (!u || !u.active) { C.hashPassword('x'); return { error: 'Invalid credentials' }; } // equalise timing
   if (u.locked_until > Date.now()) return { error: 'Account temporarily locked. Try again later.' };
-  if (!C.verifyPassword(password || '', u.password_hash)) {
+  if (!C.verifyPassword(String(password || '').trim(), u.password_hash)) {
     const n = u.failed_logins + 1;
     db.run('UPDATE admin_users SET failed_logins=?, locked_until=? WHERE id=?', n >= 5 ? 0 : n, n >= 5 ? Date.now() + 15 * 60000 : 0, u.id);
     audit(u, 'login_failed');
