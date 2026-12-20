@@ -93,7 +93,7 @@ CREATE INDEX IF NOT EXISTS ix_search_ts ON search_queries(ts);
 
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY, sku TEXT, name TEXT, brand TEXT, category TEXT, gender TEXT, family TEXT,
-  top_notes TEXT, heart_notes TEXT, base_notes TEXT, price REAL, currency TEXT DEFAULT 'AED', size_ml INTEGER,
+  top_notes TEXT, heart_notes TEXT, base_notes TEXT, price REAL, currency TEXT DEFAULT 'LKR', size_ml INTEGER,
   stock INTEGER DEFAULT 0, hue INTEGER DEFAULT 30, description TEXT, active INTEGER DEFAULT 1, created_at INTEGER);
 
 CREATE TABLE IF NOT EXISTS customers (

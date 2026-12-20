@@ -10,7 +10,7 @@ async function render() {
   const orders = (await api('/auth/orders')).orders, c = me.consent, pf = me.prefs || {};
   $('#view').innerHTML = `<h1>Hello, <span data-pa-mask>${esc(me.name.split(' ')[0])}</span></h1><p class="muted sans">Customer ID <span data-pa-mask>${esc(me.customer_id)}</span></p>
   <div class="two"><div>
-   <form class="panel" id="prof" data-pa-mask><h3>Your details</h3><label class="f">Name</label><input class="t" id="n" value="${esc(me.name)}"><label class="f">Email</label><input class="t" value="${esc(me.email)}" disabled><label class="f">Mobile</label><input class="t" id="p" value="${esc(me.phone || '')}" placeholder="+971…">
+   <form class="panel" id="prof" data-pa-mask><h3>Your details</h3><label class="f">Name</label><input class="t" id="n" value="${esc(me.name)}"><label class="f">Email</label><input class="t" value="${esc(me.email)}" disabled><label class="f">Mobile</label><input class="t" id="p" value="${esc(me.phone || '')}" placeholder="+94…">
     <h3 style="margin-top:18px">Fragrance preferences</h3><div>${FAM.map((f) => `<label class="chk" style="display:inline-flex;margin-right:12px"><input type="checkbox" class="fam" value="${f}" ${pf.families?.includes(f) ? 'checked' : ''}>${f}</label>`).join('')}</div>
     <label class="f">Favourite notes (comma separated)</label><input class="t" id="notes" value="${esc((pf.notes || []).join(', '))}" placeholder="Rose, Oud, Vanilla">
     <label class="f">Typically shopping for</label><select class="t" id="g"><option value="">Anyone</option>${['Women', 'Men', 'Unisex'].map((x) => `<option ${pf.gender === x ? 'selected' : ''}>${x}</option>`).join('')}</select>

@@ -4,8 +4,8 @@ const { encrypt, decrypt } = require('../crypto');
 
 // Every tunable lives here, editable from the admin dashboard.
 const DEFAULTS = {
-  currency: 'AED',
-  timezone: 'Asia/Dubai',
+  currency: 'LKR',
+  timezone: 'Asia/Colombo',
   consent: {
     policy_version: '2026-12',
     banner_title: 'Your privacy choices',

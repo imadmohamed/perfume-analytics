@@ -53,7 +53,7 @@ test('server-side purchase: stock decrements, attribution is snapshotted, purcha
   await c.collect([pv('/?utm_source=google&utm_medium=cpc&utm_campaign=brand&gclid=zz1')]);
   const before = db.get("SELECT stock FROM products WHERE id='noor-al-layl'").stock;
   assert.equal((await c.post('/api/store/cart/items', { product_id: 'noor-al-layl', qty: 2 })).status, 200);
-  const o = await c.post('/api/store/checkout/complete', { name: 'Test Buyer', email: 'buyer1@example.com', phone: '+971500000001', address: { line1: 'a', city: 'Dubai' }, payment_method: 'cod', consents: { email: true } });
+  const o = await c.post('/api/store/checkout/complete', { name: 'Test Buyer', email: 'buyer1@example.com', phone: '+94770000001', address: { line1: 'a', city: 'Colombo' }, payment_method: 'cod', consents: { email: true } });
   assert.equal(o.status, 200, o.text);
   assert.equal(db.get("SELECT stock FROM products WHERE id='noor-al-layl'").stock, before - 2);
   const ord = db.get('SELECT * FROM orders ORDER BY id DESC LIMIT 1');
@@ -81,11 +81,11 @@ test('identity linking only with personalisation consent; unlinks on withdrawal'
 
 test('customer PII is encrypted at rest', async () => {
   const c = new Client(); await c.consent(ALL);
-  await c.post('/api/store/auth/register', { name: 'Zainab Plaintext Probe', email: 'zprobe@example.com', phone: '+971509998877', password: 'longpassword1' });
+  await c.post('/api/store/auth/register', { name: 'Zainab Plaintext Probe', email: 'zprobe@example.com', phone: '+94779998877', password: 'longpassword1' });
   db.exec?.('PRAGMA wal_checkpoint(TRUNCATE)');
   let blob = ''; for (const f of fs.readdirSync(H.dir)) if (/\.db(-wal)?$/.test(f) || f.includes('sqlite')) blob += fs.readFileSync(path.join(H.dir, f)).toString('latin1');
   assert.ok(blob.length > 1000, 'found database files');
-  for (const s of ['zprobe@example.com', 'Zainab Plaintext Probe', '+971509998877', 'longpassword1']) assert.ok(!blob.includes(s), s + ' is in plaintext');
+  for (const s of ['zprobe@example.com', 'Zainab Plaintext Probe', '+94779998877', 'longpassword1']) assert.ok(!blob.includes(s), s + ' is in plaintext');
 });
 
 test('recordings: needs recording consent, and typed input text is blanked by the server', async () => {
@@ -181,7 +181,7 @@ test('repeat-buyer segment is computed from real orders', async () => {
   const c = new Client(); await c.consent(ALL); await c.collect([pv('/')]);
   for (let i = 0; i < 2; i++) {
     await c.post('/api/store/cart/items', { product_id: 'vanille-souk', qty: 1 });
-    const o = await c.post('/api/store/checkout/complete', { name: 'Repeat Buyer', email: 'repeat@example.com', address: { line1: 'a', city: 'Dubai' }, payment_method: 'cod' });
+    const o = await c.post('/api/store/checkout/complete', { name: 'Repeat Buyer', email: 'repeat@example.com', address: { line1: 'a', city: 'Colombo' }, payment_method: 'cod' });
     assert.equal(o.status, 200, o.text);
   }
   await owner.post('/api/admin/segments/recompute');

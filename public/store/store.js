@@ -4,7 +4,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n, cur = 'AED') => `${cur} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const money = (n, cur = 'LKR') => `${cur} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 async function api(path, { method = 'GET', body } = {}) {
   const r = await fetch('/api/store' + path, { method, credentials: 'include', headers: { 'content-type': 'application/json', 'x-pa-path': location.pathname }, body: body ? JSON.stringify(body) : undefined });

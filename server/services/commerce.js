@@ -29,15 +29,19 @@ const product = (p) => p && ({
   price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
 });
 
+// Sri Lanka delivery rules (LKR)
+const FREE_DELIVERY_OVER = 40000, DELIVERY_FEE = 500;
+const toLkr = (aed) => Math.round((aed * 80) / 100) * 100; // demo catalogue was written in AED; about 80 LKR per AED
+
 function cartView(cartId) {
   const cart = db.get('SELECT * FROM carts WHERE id=?', cartId);
   const items = cart ? db.all(`SELECT i.product_id, i.qty, i.price, p.name, p.brand, p.stock, p.hue, p.currency, p.image_url, p.images FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? ORDER BY i.added_at`, cartId) : [];
   const subtotal = items.reduce((a, x) => a + x.qty * x.price, 0);
-  const shipping = items.length ? (subtotal >= 500 ? 0 : 25) : 0;
+  const shipping = items.length ? (subtotal >= FREE_DELIVERY_OVER ? 0 : DELIVERY_FEE) : 0;
   return {
     id: cartId, status: cart?.status || 'open', currency: S.get('currency'),
     items: items.map((x) => ({ ...x, line: x.qty * x.price, image: galleryOf({ id: x.product_id, images: x.images, image_url: x.image_url })[0] })),
-    count: items.reduce((a, x) => a + x.qty, 0), subtotal, shipping, total: subtotal + shipping,
+    count: items.reduce((a, x) => a + x.qty, 0), subtotal, shipping, total: subtotal + shipping, free_delivery_over: FREE_DELIVERY_OVER,
   };
 }
 
@@ -68,9 +72,28 @@ function recommend(owners, n = 4, excludeIds = []) {
   return { personalised: personal && ranked[0]?.s > 0, items: ranked.slice(0, n).map((r) => product(r.p)) };
 }
 
+
+// One-time upgrade of a database created before the shop moved to Sri Lanka (AED -> LKR, Dubai -> Colombo).
+// Only the demo products are converted; products the owner added keep the price they typed.
+function localiseToSriLanka() {
+  if (db.get("SELECT 1 x FROM settings WHERE key='lk_localised'")) return;
+  const cur = db.get("SELECT value FROM settings WHERE key='currency'");
+  if (cur && JSON.parse(cur.value) === 'AED') db.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify('LKR'), 'currency');
+  const tz = db.get("SELECT value FROM settings WHERE key='timezone'");
+  if (tz && JSON.parse(tz.value) === 'Asia/Dubai') db.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify('Asia/Colombo'), 'timezone');
+  const demo = ['noor-al-layl', 'rose-de-sable', 'velvet-vetiver', 'oud-saffron-intense', 'bakhoor-gold', 'coffret-decouverte', 'citrus-medina', 'ambre-royale', 'jasmin-nocturne', 'marine-blanc', 'vanille-souk', 'cuir-andalou', 'the-blanc', 'safran-bleu', 'figue-matin', 'peony-poudre', 'noir-epice', 'eau-de-oasis'];
+  for (const id of demo) {
+    const p = db.get("SELECT price FROM products WHERE id=? AND currency='AED'", id);
+    if (p) db.run('UPDATE products SET price=? WHERE id=?', toLkr(p.price), id);
+  }
+  db.run("UPDATE products SET currency='LKR' WHERE currency='AED'");
+  db.run("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('lk_localised','1',?)", Date.now());
+}
+
 function seedProducts() {
   // demo products are added once per database. If the owner later deletes them all, they must not come back on restart.
   const seeded = () => db.run("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('demo_products_seeded','1',?)", Date.now());
+  localiseToSriLanka();
   if (db.get("SELECT 1 x FROM settings WHERE key='demo_products_seeded'")) return;
   if (db.get('SELECT 1 x FROM products LIMIT 1')) {
     seeded();
@@ -101,7 +124,7 @@ function seedProducts() {
   ];
   db.tx(() => {
     for (const p of list) db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      p.id, 'SKU-' + p.id.toUpperCase().slice(0, 10), p.name, p.brand, p.category, p.gender, p.family, JSON.stringify(p.top), JSON.stringify(p.heart), JSON.stringify(p.base), p.price, S.get('currency'), p.size, p.stock, p.hue, p.description, 1, Date.now());
+      p.id, 'SKU-' + p.id.toUpperCase().slice(0, 10), p.name, p.brand, p.category, p.gender, p.family, JSON.stringify(p.top), JSON.stringify(p.heart), JSON.stringify(p.base), toLkr(p.price), S.get('currency'), p.size, p.stock, p.hue, p.description, 1, Date.now());
   });
   seeded();
 }

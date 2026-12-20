@@ -19,7 +19,7 @@ const qs = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== n
 const nf = new Intl.NumberFormat('en-US');
 const fmt = {
   n: (v) => (v === null || v === undefined ? '–' : nf.format(Math.round(v * 100) / 100)),
-  money: (v) => `${App.cfg.currency || 'AED'} ${nf.format(Math.round((v || 0) * 100) / 100)}`,
+  money: (v) => `${App.cfg.currency || 'LKR'} ${nf.format(Math.round((v || 0) * 100) / 100)}`,
   pct: (v) => `${(v ?? 0).toFixed(1)}%`,
   dur: (s) => { s = Math.round(s || 0); if (s < 60) return s + 's'; const m = Math.floor(s / 60); return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`; },
   dt: (t) => t ? new Date(t).toLocaleString('en-GB', { timeZone: App.cfg.timezone, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–',

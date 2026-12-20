@@ -44,7 +44,7 @@ class Browser {
     return { status: r.status, json: await r.json().catch(() => ({})) };
   }
   consent(c) { this.cid = uid(); return this.req('POST', '/api/t/consent', { consent_id: this.cid, source: 'banner', ...c }); }
-  collect(events) { return this.req('POST', '/api/t/collect', { events, meta: { lang: 'en-US', tz: 'Asia/Dubai', fbp: this.jar.pa_vid ? 'fb.1.1700000000000.123456789' : undefined } }); }
+  collect(events) { return this.req('POST', '/api/t/collect', { events, meta: { lang: 'en-US', tz: 'Asia/Colombo', fbp: this.jar.pa_vid ? 'fb.1.1700000000000.123456789' : undefined } }); }
   async visit(p, { url, ref, product, seconds = rnd(8, 70), scroll = rnd(15, 100), clicks = rnd(0, 3), extra = [] } = {}) {
     this.path = p; const pv = uid(), evs = [];
     evs.push({ t: 'page_view', id: uid(), pv, path: p, url: url || p, ref: ref || '', title: p, vp: this.vp, doc_h: this.vp === 'm' ? 3200 : 1900, product_id: product });
@@ -98,7 +98,7 @@ async function run() {
       if (chance(0.35) || willBuy) { // register / login to be identifiable (optional step in real life)
         if (identify || chance(0.4)) {
           const nm = pick(NAMES), email = `${nm.toLowerCase().replace(/[^a-z]/g, '.')}.${n}@example.com`;
-          const r = await b.req('POST', '/api/store/auth/register', { name: nm, email, phone: '+9715' + rnd(10000000, 99999999), password: 'Sup3r-secret-pw', consents: { email: chance(0.7), sms: chance(0.3), whatsapp: chance(0.35), ads: chance(0.4) } });
+          const r = await b.req('POST', '/api/store/auth/register', { name: nm, email, phone: '+9477' + rnd(1000000, 9999999), password: 'Sup3r-secret-pw', consents: { email: chance(0.7), sms: chance(0.3), whatsapp: chance(0.35), ads: chance(0.4) } });
           if (r.status === 200) { registered = true; stats.registered++; b.email = email; b.name = nm; }
         }
         b.path = '/checkout';
@@ -106,12 +106,12 @@ async function run() {
         await b.visit('/checkout', { seconds: rnd(15, 80) });
         if (k.status === 200 && willBuy) {
           const nm = b.name || pick(NAMES);
-          const r = await b.req('POST', '/api/store/checkout/complete', { name: nm, email: b.email || `guest.${n}@example.com`, phone: '+9715' + rnd(10000000, 99999999), address: { line1: 'Villa ' + rnd(1, 99), city: 'Dubai', country: 'United Arab Emirates' }, payment_method: pick(['cod', 'card_hosted']), consents: { email: chance(0.6), sms: chance(0.2), whatsapp: chance(0.3), ads: chance(0.3) } });
+          const r = await b.req('POST', '/api/store/checkout/complete', { name: nm, email: b.email || `guest.${n}@example.com`, phone: '+9477' + rnd(1000000, 9999999), address: { line1: 'Villa ' + rnd(1, 99), city: 'Dubai', country: 'United Arab Emirates' }, payment_method: pick(['cod', 'card_hosted']), consents: { email: chance(0.6), sms: chance(0.2), whatsapp: chance(0.3), ads: chance(0.3) } });
           if (r.status === 200) { stats.orders++; await b.visit('/order-confirmation', { seconds: rnd(5, 20) }); }
         }
       }
     } else if (identify && chance(0.2)) {
-      await b.req('POST', '/api/store/enquiry', { name: pick(NAMES), email: `lead.${n}@example.com`, phone: '+9715' + rnd(10000000, 99999999), message: 'Do you have a sample of this?', product_id: viewed[0]?.id, consents: { email: true } });
+      await b.req('POST', '/api/store/enquiry', { name: pick(NAMES), email: `lead.${n}@example.com`, phone: '+9477' + rnd(1000000, 9999999), message: 'Do you have a sample of this?', product_id: viewed[0]?.id, consents: { email: true } });
     }
     // recording (only if the recording consent was given)
     if (c.recording && chance(0.5)) {
