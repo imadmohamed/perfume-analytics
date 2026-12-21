@@ -159,7 +159,6 @@ const otpHash = (uid, code) => C.blind('admin-otp|' + uid + '|' + code);
 r.post('/me/password/otp', h(async (req, res) => {
   const u = db.get('SELECT * FROM admin_users WHERE id=?', req.admin.id);
   if (!u.phone_enc) return res.status(400).json({ error: 'No phone number is registered for your account. Ask the owner to add it.' });
-  if (!C.verifyPassword(String(req.body?.current || '').trim(), u.password_hash)) { A.audit(req.admin, 'password_change_bad_current'); return res.status(400).json({ error: 'Current password is wrong' }); }
   const now = Date.now(); let o = db.get('SELECT * FROM admin_otps WHERE user_id=?', u.id);
   if (o && now - o.last_sent < OTP_COOLDOWN) return res.status(429).json({ error: `Wait ${Math.ceil((OTP_COOLDOWN - (now - o.last_sent)) / 1000)} seconds before asking for another code` });
   const fresh = o && now - o.hour_start < 3600000;
@@ -179,7 +178,6 @@ r.post('/me/password', h((req, res) => {
   db.run('UPDATE admin_otps SET attempts=attempts+1 WHERE user_id=?', u.id);
   const given = Buffer.from(otpHash(u.id, String(b.otp || '').trim())), want = Buffer.from(o.code_hash);
   if (given.length !== want.length || !require('crypto').timingSafeEqual(given, want)) { A.audit(req.admin, 'password_otp_wrong'); return bad('The code is wrong'); }
-  if (!C.verifyPassword(String(b.current || '').trim(), u.password_hash)) return bad('Current password is wrong');
   const next = String(b.next || '').trim();
   if (next.length < 12) return bad('New password must be at least 12 characters');
   if (C.verifyPassword(next, u.password_hash)) return bad('New password must be different from the current one');

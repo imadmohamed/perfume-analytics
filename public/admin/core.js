@@ -11,8 +11,7 @@ async function changePasswordDialog() {
   const ov = document.createElement('div'); ov.className = 'overlay';
   ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="Change password"><h3>Change password</h3>
     <p class="muted">You can only change your password here. Your name, email and role are managed by the owner.</p>
-    ${sec.phone ? `<label>Current password<input id="cp0" type="password" autocomplete="current-password"></label>
-    <label>New password (12+ characters)<input id="cp1" type="password" autocomplete="new-password"></label>
+    ${sec.phone ? `<label>New password (12+ characters)<input id="cp1" type="password" autocomplete="new-password"></label>
     <label>Repeat new password<input id="cp2" type="password" autocomplete="new-password"></label>
     <p><button class="btn" id="cps">Send code to ${esc(sec.phone)}</button></p>
     <label id="cpcw" hidden>6-digit code<input id="cpc" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
@@ -25,10 +24,10 @@ async function changePasswordDialog() {
   $$1('#cps').onclick = async () => {
     if ($$1('#cp1').value !== $$1('#cp2').value) return msg('The two new passwords are not the same', true);
     if ($$1('#cp1').value.length < 12) return msg('New password must be at least 12 characters', true);
-    try { const r = await api('/me/password/otp', { method: 'POST', body: { current: $$1('#cp0').value } }); msg(`Code sent to ${r.phone}. It expires in 5 minutes.`); $$1('#cpcw').hidden = false; $$1('#cpg').hidden = false; $$1('#cpc').focus(); } catch (e) { msg(e.message, true); }
+    try { const r = await api('/me/password/otp', { method: 'POST', body: {} }); msg(`Code sent to ${r.phone}. It expires in 5 minutes.`); $$1('#cpcw').hidden = false; $$1('#cpg').hidden = false; $$1('#cpc').focus(); } catch (e) { msg(e.message, true); }
   };
   $$1('#cpg').onclick = async () => {
-    try { await api('/me/password', { method: 'POST', body: { current: $$1('#cp0').value, next: $$1('#cp1').value, otp: $$1('#cpc').value } }); msg('Password changed. Other devices were signed out.'); ['#cp0', '#cp1', '#cp2', '#cpc'].forEach((q) => ($$1(q).value = '')); $$1('#cpg').hidden = true; } catch (e) { msg(e.message, true); }
+    try { await api('/me/password', { method: 'POST', body: { next: $$1('#cp1').value, otp: $$1('#cpc').value } }); msg('Password changed. Other devices were signed out.'); ['#cp1', '#cp2', '#cpc'].forEach((q) => ($$1(q).value = '')); $$1('#cpg').hidden = true; } catch (e) { msg(e.message, true); }
   };
 }
 
