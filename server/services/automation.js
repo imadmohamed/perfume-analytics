@@ -266,4 +266,7 @@ function unsubscribe(token, channel) {
   return true;
 }
 
-module.exports = { seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+// One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
+async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
+
+module.exports = { sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

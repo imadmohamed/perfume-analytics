@@ -262,6 +262,52 @@ test('order confirmation email is queued for the buyer even without marketing co
   assert.equal(db.all("SELECT 1 FROM outbox WHERE kind='order_confirmation' AND ref=?", 'order:' + o.json.order_id).length, 1, 'only one email per order');
 });
 
+test('staff can change ONLY their password, confirmed by an SMS code to the phone the owner registered', async () => {
+  const automation = require('../server/services/automation');
+  const owner = await H.admin();
+  let sms = null, deliver = true; const orig = automation.sendSms;
+  automation.sendSms = async (to, text) => { if (!deliver) return false; sms = { to, text }; return true; };
+  try {
+    assert.equal((await owner.post('/api/admin/users', { email: 'otp.user@example.com', name: 'Mkt', role: 'marketing', password: 'Original-Pass-12345', phone: '+94771112233' })).status, 200);
+    assert.equal((await owner.post('/api/admin/users', { email: 'nophone@example.com', name: 'NP', role: 'support', password: 'Original-Pass-12345' })).status, 200);
+    assert.equal((await owner.post('/api/admin/users', { email: 'badphone@example.com', role: 'support', password: 'Original-Pass-12345', phone: '0771112233' })).status, 400, 'phone needs a country code');
+    const list = await owner.get('/api/admin/users'); assert.ok(!JSON.stringify(list.json).includes('94771112233'), 'phone is masked in the list');
+    const u = await H.admin('otp.user@example.com', 'Original-Pass-12345');
+    const nop = await H.admin('nophone@example.com', 'Original-Pass-12345');
+    assert.equal((await nop.post('/api/admin/me/password/otp', { current: 'Original-Pass-12345' })).status, 400, 'no phone, no code');
+    // they cannot edit their own profile or anybody else
+    const me = db.get("SELECT id FROM admin_users WHERE email='otp.user@example.com'");
+    assert.equal((await u.patch('/api/admin/users/' + me.id, { phone: '+94700000000', role: 'owner', name: 'x' })).status, 403);
+    assert.equal(db.get('SELECT role FROM admin_users WHERE id=?', me.id).role, 'marketing');
+    // a wrong current password sends nothing
+    assert.equal((await u.post('/api/admin/me/password/otp', { current: 'wrong-wrong-wrong' })).status, 400); assert.equal(sms, null);
+    // SMS provider down / dry run: never reveals a code, stores nothing
+    deliver = false; const down = await u.post('/api/admin/me/password/otp', { current: 'Original-Pass-12345' });
+    assert.equal(down.status, 503); assert.equal(db.get('SELECT COUNT(*) n FROM admin_otps WHERE user_id=?', me.id).n, 0); deliver = true;
+    const ask = await u.post('/api/admin/me/password/otp', { current: 'Original-Pass-12345' });
+    assert.equal(ask.status, 200); assert.equal(sms.to, '+94771112233');
+    const code = sms.text.match(/\b(\d{6})\b/)[1];
+    assert.ok(!JSON.stringify(ask.json).includes(code) && !JSON.stringify(ask.json).includes('94771112233'), 'code and full number never returned');
+    assert.equal((await u.post('/api/admin/me/password/otp', { current: 'Original-Pass-12345' })).status, 429, 'cooldown');
+    const wrong = code === '000000' ? '111111' : '000000';
+    assert.equal((await u.post('/api/admin/me/password', { current: 'Original-Pass-12345', next: 'Brand-New-Pass-9876', otp: wrong })).status, 400);
+    assert.equal((await u.post('/api/admin/me/password', { current: 'Original-Pass-12345', next: 'short', otp: code })).status, 400);
+    assert.equal((await u.post('/api/admin/me/password', { current: 'Original-Pass-12345', next: 'Original-Pass-12345', otp: code })).status, 400, 'must differ');
+    const ok = await u.post('/api/admin/me/password', { current: 'Original-Pass-12345', next: 'Brand-New-Pass-9876', otp: code });
+    assert.equal(ok.status, 200, ok.text);
+    await assert.rejects(() => H.admin('otp.user@example.com', 'Original-Pass-12345'));
+    await H.admin('otp.user@example.com', 'Brand-New-Pass-9876');
+    assert.equal((await u.post('/api/admin/me/password', { current: 'Brand-New-Pass-9876', next: 'Another-Pass-1234567', otp: code })).status, 400, 'a code works once');
+    // too many wrong guesses burn the code
+    db.run('UPDATE admin_otps SET last_sent=0 WHERE user_id=?', me.id);
+    const u2 = await H.admin('otp.user@example.com', 'Brand-New-Pass-9876');
+    assert.equal((await u2.post('/api/admin/me/password/otp', { current: 'Brand-New-Pass-9876' })).status, 200);
+    const real = sms.text.match(/\b(\d{6})\b/)[1], bad = real === '123456' ? '654321' : '123456';
+    for (let i = 0; i < 5; i++) await u2.post('/api/admin/me/password', { current: 'Brand-New-Pass-9876', next: 'Another-Pass-1234567', otp: bad });
+    assert.equal((await u2.post('/api/admin/me/password', { current: 'Brand-New-Pass-9876', next: 'Another-Pass-1234567', otp: real })).status, 400, 'burned after 5 wrong tries');
+  } finally { automation.sendSms = orig; }
+});
+
 test('demo products are seeded once: deleting them all does not bring them back on restart', async () => {
   const commerce = require('../server/services/commerce');
   const owner = await H.admin();

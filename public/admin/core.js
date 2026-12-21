@@ -5,6 +5,32 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const App = { me: null, cfg: {}, charts: [], state: JSON.parse(localStorage.getItem('pa_admin_state') || '{}'), pages: {}, cleanups: [] };
 const PAGES = App.pages;
+// Self-service password change: password only, confirmed with a code sent by SMS to the phone the owner registered.
+async function changePasswordDialog() {
+  let sec = { phone: null }; try { sec = await api('/me/security'); } catch {}
+  const ov = document.createElement('div'); ov.className = 'overlay';
+  ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="Change password"><h3>Change password</h3>
+    <p class="muted">You can only change your password here. Your name, email and role are managed by the owner.</p>
+    ${sec.phone ? `<label>Current password<input id="cp0" type="password" autocomplete="current-password"></label>
+    <label>New password (12+ characters)<input id="cp1" type="password" autocomplete="new-password"></label>
+    <label>Repeat new password<input id="cp2" type="password" autocomplete="new-password"></label>
+    <p><button class="btn" id="cps">Send code to ${esc(sec.phone)}</button></p>
+    <label id="cpcw" hidden>6-digit code<input id="cpc" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label>
+    <p><button class="btn primary" id="cpg" hidden>Change password</button></p>` : `<p class="err">No phone number is registered for your account, so a code cannot be sent. Ask the owner to add your phone number under Users.</p>`}
+    <p id="cpm"></p><p><button class="btn" id="cpx">Close</button></p></div>`;
+  document.body.appendChild(ov);
+  const $$1 = (q) => ov.querySelector(q), msg = (t, bad) => ($$1('#cpm').innerHTML = `<span class="${bad ? 'err' : 'ok'}">${esc(t)}</span>`);
+  $$1('#cpx').onclick = () => ov.remove();
+  if (!sec.phone) return;
+  $$1('#cps').onclick = async () => {
+    if ($$1('#cp1').value !== $$1('#cp2').value) return msg('The two new passwords are not the same', true);
+    if ($$1('#cp1').value.length < 12) return msg('New password must be at least 12 characters', true);
+    try { const r = await api('/me/password/otp', { method: 'POST', body: { current: $$1('#cp0').value } }); msg(`Code sent to ${r.phone}. It expires in 5 minutes.`); $$1('#cpcw').hidden = false; $$1('#cpg').hidden = false; $$1('#cpc').focus(); } catch (e) { msg(e.message, true); }
+  };
+  $$1('#cpg').onclick = async () => {
+    try { await api('/me/password', { method: 'POST', body: { current: $$1('#cp0').value, next: $$1('#cp1').value, otp: $$1('#cpc').value } }); msg('Password changed. Other devices were signed out.'); ['#cp0', '#cp1', '#cp2', '#cpc'].forEach((q) => ($$1(q).value = '')); $$1('#cpg').hidden = true; } catch (e) { msg(e.message, true); }
+  };
+}
 
 async function api(path, { method = 'GET', body } = {}) {
   const r = await fetch('/api/admin' + path, { method, credentials: 'include', headers: { 'content-type': 'application/json', 'x-admin-csrf': '1' }, body: body ? JSON.stringify(body) : undefined });
@@ -93,7 +119,8 @@ const NAV = [
 ];
 function buildNav() {
   $('#nav').innerHTML = NAV.map(([g, items]) => `<div class="grp">${g}</div>${items.filter(([, , p]) => !p || allowed(p)).map(([k, l]) => `<a href="#/${k}" data-k="${k}">${l}</a>`).join('')}`).join('');
-  $('#who').innerHTML = `${esc(App.me.name || App.me.email)}<br><small>${esc(App.me.role)}</small><br><button class="btn sm" id="logout">Sign out</button>`;
+  $('#who').innerHTML = `${esc(App.me.name || App.me.email)}<br><small>${esc(App.me.role)}</small><br><button class="btn sm" id="chpw">Change password</button> <button class="btn sm" id="logout">Sign out</button>`;
+  $('#chpw').onclick = changePasswordDialog;
   $('#logout').onclick = async () => { await fetch('/api/admin/logout', { method: 'POST', credentials: 'include', headers: { 'x-admin-csrf': '1' } }); location.hash = ''; showLogin(); };
 }
 async function route() {

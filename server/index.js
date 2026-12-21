@@ -67,7 +67,7 @@ function mountStore(app) {
 
 function mountAdmin(app, prefix = '/admin') {
   app.use('/api/admin', cors([cfg.ADMIN_ORIGIN]));
-  const loginLimit = U.rateLimit({ windowMs: 15 * 60000, max: 20 });
+  const loginLimit = U.rateLimit({ windowMs: 15 * 60000, max: +process.env.LOGIN_RATE_MAX || 20 });
   app.post('/api/admin/login', loginLimit, express.json(), (req, res) => {
     const r = A.login(req.body?.email, req.body?.password);
     if (r.error) return res.status(401).json({ error: r.error });

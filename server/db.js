@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_a
 CREATE TABLE IF NOT EXISTS admin_users (
   id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT, password_hash TEXT NOT NULL,
   role TEXT NOT NULL, active INTEGER DEFAULT 1, created_at INTEGER, last_login INTEGER, failed_logins INTEGER DEFAULT 0, locked_until INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS admin_otps (user_id INTEGER PRIMARY KEY, code_hash TEXT, expires_at INTEGER, attempts INTEGER DEFAULT 0, last_sent INTEGER, hour_start INTEGER, sends INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS admin_sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER, expires_at INTEGER);
 CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY, ts INTEGER, user_id INTEGER, user_email TEXT, action TEXT, target TEXT, detail TEXT);
 
@@ -155,6 +156,7 @@ CREATE TABLE IF NOT EXISTS recordings (id TEXT PRIMARY KEY, session_id TEXT, vis
 CREATE TABLE IF NOT EXISTS recording_chunks (recording_id TEXT, seq INTEGER, data BLOB, ts INTEGER, PRIMARY KEY(recording_id, seq));
 CREATE TABLE IF NOT EXISTS job_runs (name TEXT PRIMARY KEY, last_run INTEGER, last_status TEXT);
 `);
+try { db.exec('ALTER TABLE admin_users ADD COLUMN phone_enc TEXT'); } catch (e) { /* already there */ }
 try { raw.exec('ALTER TABLE products ADD COLUMN image_url TEXT'); } catch { /* column already exists */ }
 try { raw.exec('ALTER TABLE products ADD COLUMN images TEXT'); } catch { /* column already exists */ }
 

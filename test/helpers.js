@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pa-test-'));
-Object.assign(process.env, { DATA_DIR: dir, DISABLE_JOBS: '1', ALLOW_HEADLESS: '1', ADMIN_PASSWORD: 'Test-Password-123', ADMIN_EMAIL: 'owner@example.com' });
+Object.assign(process.env, { DATA_DIR: dir, DISABLE_JOBS: '1', ALLOW_HEADLESS: '1', ADMIN_PASSWORD: 'Test-Password-123', ADMIN_EMAIL: 'owner@example.com', LOGIN_RATE_MAX: '1000' });
 const { createApps } = require('../server/index');
 const db = require('../server/db');
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';

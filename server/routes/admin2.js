@@ -131,27 +131,62 @@ r.post('/privacy/purge', P('privacy.manage'), h((req, res) => { const out = priv
 r.get('/audit', P('privacy.manage'), h((req, res) => { const pg = page(req); res.json(db.all('SELECT * FROM audit_log ORDER BY id DESC LIMIT ? OFFSET ?', pg.limit, pg.offset)); }));
 
 // ---------- Users & roles ----------
-r.get('/users', P('users.manage'), h((req, res) => res.json({ roles: Object.keys(A.ROLES), users: db.all('SELECT id,email,name,role,active,last_login,created_at FROM admin_users ORDER BY id') })));
+r.get('/users', P('users.manage'), h((req, res) => res.json({ roles: Object.keys(A.ROLES), users: db.all('SELECT id,email,name,role,active,last_login,created_at,phone_enc FROM admin_users ORDER BY id').map(({ phone_enc, ...u }) => ({ ...u, phone: maskedPhone(phone_enc) })) })));
 r.post('/users', P('users.manage'), h((req, res) => {
   const b = req.body || {};
   if (!C.isEmail(C.normEmail(b.email)) || !A.ROLES[b.role] || String(b.password || '').length < 12) return res.status(400).json({ error: 'Valid email, role and a password of at least 12 characters are required' });
   if (db.get('SELECT 1 x FROM admin_users WHERE email=?', C.normEmail(b.email))) return res.status(409).json({ error: 'User already exists' });
-  db.run('INSERT INTO admin_users(email,name,password_hash,role,created_at) VALUES(?,?,?,?,?)', C.normEmail(b.email), String(b.name || '').slice(0, 80), C.hashPassword(b.password), b.role, Date.now());
+  const ph = b.phone ? C.normPhone(b.phone) : ''; if (ph && !(ph.startsWith('+') && C.isPhone(ph))) return res.status(400).json({ error: 'Phone must include the country code, for example +94771234567' });
+  db.run('INSERT INTO admin_users(email,name,password_hash,role,created_at,phone_enc) VALUES(?,?,?,?,?,?)', C.normEmail(b.email), String(b.name || '').slice(0, 80), C.hashPassword(b.password), b.role, Date.now(), ph ? C.encrypt(ph) : null);
   A.audit(req.admin, 'create_user', b.email, { role: b.role }); res.json({ ok: true });
 }));
 r.patch('/users/:id', P('users.manage'), h((req, res) => {
   const u = db.get('SELECT * FROM admin_users WHERE id=?', +req.params.id); if (!u) return res.status(404).json({ error: 'Not found' });
   const b = req.body || {};
   if (u.id === req.admin.id && (b.active === false || (b.role && b.role !== 'owner'))) return res.status(400).json({ error: 'You cannot demote or disable yourself' });
+  if (b.phone !== undefined) { const ph = C.normPhone(b.phone); if (ph && !(ph.startsWith('+') && C.isPhone(ph))) return res.status(400).json({ error: 'Phone must include the country code, for example +94771234567' }); db.run('UPDATE admin_users SET phone_enc=? WHERE id=?', ph ? C.encrypt(ph) : null, u.id); db.run('DELETE FROM admin_otps WHERE user_id=?', u.id); }
   if (b.role && A.ROLES[b.role]) db.run('UPDATE admin_users SET role=? WHERE id=?', b.role, u.id);
   if (b.active !== undefined) { db.run('UPDATE admin_users SET active=? WHERE id=?', b.active ? 1 : 0, u.id); if (!b.active) db.run('DELETE FROM admin_sessions WHERE user_id=?', u.id); }
   if (b.password) { if (String(b.password).length < 12) return res.status(400).json({ error: 'Password must be at least 12 characters' }); db.run('UPDATE admin_users SET password_hash=? WHERE id=?', C.hashPassword(b.password), u.id); db.run('DELETE FROM admin_sessions WHERE user_id=?', u.id); }
-  A.audit(req.admin, 'update_user', u.email, { role: b.role, active: b.active, password_changed: !!b.password }); res.json({ ok: true });
+  A.audit(req.admin, 'update_user', u.email, { role: b.role, active: b.active, password_changed: !!b.password, phone_changed: b.phone !== undefined }); res.json({ ok: true });
+}));
+const maskedPhone = (enc) => { const p = enc ? C.decrypt(enc) : ''; return p ? p.slice(0, 3) + ' ' + '•'.repeat(Math.max(3, p.length - 5)) + ' ' + p.slice(-2) : null; };
+r.get('/me/security', h((req, res) => res.json({ phone: maskedPhone(db.get('SELECT phone_enc FROM admin_users WHERE id=?', req.admin.id).phone_enc) })));
+
+// Self-service password change: password ONLY (never name, email, role or phone), confirmed by a one-time code SMS'd to the phone the owner registered.
+const OTP_TTL = 5 * 60000, OTP_TRIES = 5, OTP_COOLDOWN = 60000, OTP_PER_HOUR = 3;
+const otpHash = (uid, code) => C.blind('admin-otp|' + uid + '|' + code);
+r.post('/me/password/otp', h(async (req, res) => {
+  const u = db.get('SELECT * FROM admin_users WHERE id=?', req.admin.id);
+  if (!u.phone_enc) return res.status(400).json({ error: 'No phone number is registered for your account. Ask the owner to add it.' });
+  if (!C.verifyPassword(String(req.body?.current || '').trim(), u.password_hash)) { A.audit(req.admin, 'password_change_bad_current'); return res.status(400).json({ error: 'Current password is wrong' }); }
+  const now = Date.now(); let o = db.get('SELECT * FROM admin_otps WHERE user_id=?', u.id);
+  if (o && now - o.last_sent < OTP_COOLDOWN) return res.status(429).json({ error: `Wait ${Math.ceil((OTP_COOLDOWN - (now - o.last_sent)) / 1000)} seconds before asking for another code` });
+  const fresh = o && now - o.hour_start < 3600000;
+  if (fresh && o.sends >= OTP_PER_HOUR) return res.status(429).json({ error: 'Too many codes requested. Try again in an hour.' });
+  const code = String(require('crypto').randomInt(0, 1000000)).padStart(6, '0');
+  let ok = false;
+  try { ok = await automation.sendSms(C.decrypt(u.phone_enc), `Ceylon Dusk admin: your code to change your password is ${code}. It expires in 5 minutes. If this was not you, ignore it and tell the owner.`); } catch (e) { console.error('[otp-sms]', e.message); }
+  if (!ok) return res.status(503).json({ error: 'The code could not be sent. SMS sending is not set up or failed. Ask the owner.' }); // never reveal the code on screen
+  db.run('INSERT OR REPLACE INTO admin_otps(user_id,code_hash,expires_at,attempts,last_sent,hour_start,sends) VALUES(?,?,?,?,?,?,?)', u.id, otpHash(u.id, code), now + OTP_TTL, 0, now, fresh ? o.hour_start : now, (fresh ? o.sends : 0) + 1);
+  A.audit(req.admin, 'password_otp_sent'); res.json({ ok: true, phone: maskedPhone(u.phone_enc), expires_in: OTP_TTL / 1000 });
 }));
 r.post('/me/password', h((req, res) => {
-  const u = db.get('SELECT * FROM admin_users WHERE id=?', req.admin.id);
-  if (!C.verifyPassword(req.body?.current || '', u.password_hash) || String(req.body?.next || '').length < 12) return res.status(400).json({ error: 'Current password wrong or new password shorter than 12 characters' });
-  db.run('UPDATE admin_users SET password_hash=? WHERE id=?', C.hashPassword(req.body.next), u.id); A.audit(req.admin, 'change_password'); res.json({ ok: true });
+  const b = req.body || {}, u = db.get('SELECT * FROM admin_users WHERE id=?', req.admin.id), o = db.get('SELECT * FROM admin_otps WHERE user_id=?', u.id);
+  const bad = (m) => res.status(400).json({ error: m });
+  if (!o || o.expires_at < Date.now()) return bad('The code has expired. Ask for a new one.');
+  if (o.attempts >= OTP_TRIES) { db.run('DELETE FROM admin_otps WHERE user_id=?', u.id); return bad('Too many wrong codes. Ask for a new one.'); }
+  db.run('UPDATE admin_otps SET attempts=attempts+1 WHERE user_id=?', u.id);
+  const given = Buffer.from(otpHash(u.id, String(b.otp || '').trim())), want = Buffer.from(o.code_hash);
+  if (given.length !== want.length || !require('crypto').timingSafeEqual(given, want)) { A.audit(req.admin, 'password_otp_wrong'); return bad('The code is wrong'); }
+  if (!C.verifyPassword(String(b.current || '').trim(), u.password_hash)) return bad('Current password is wrong');
+  const next = String(b.next || '').trim();
+  if (next.length < 12) return bad('New password must be at least 12 characters');
+  if (C.verifyPassword(next, u.password_hash)) return bad('New password must be different from the current one');
+  db.run('UPDATE admin_users SET password_hash=?, failed_logins=0, locked_until=0 WHERE id=?', C.hashPassword(next), u.id);
+  db.run('DELETE FROM admin_otps WHERE user_id=?', u.id);
+  db.run('DELETE FROM admin_sessions WHERE user_id=? AND token_hash<>?', u.id, C.hashToken(req.cookies?.[A.COOKIE] || '')); // other devices are signed out
+  A.audit(req.admin, 'change_password'); res.json({ ok: true });
 }));
 
 // ---------- Products / inventory (read from analytics, write stock) ----------
