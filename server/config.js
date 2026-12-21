@@ -54,6 +54,9 @@ module.exports = {
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
   SMTP_URL: process.env.SMTP_URL || '',
   MAIL_FROM: process.env.MAIL_FROM || 'Ceylon Dusk <hello@example.com>',
+  // Sri Lankan SMS gateways (checked before Twilio). Notify.lk: user id + API key + approved sender id. Text.lk: API token + sender id.
+  NOTIFYLK_USER_ID: process.env.NOTIFYLK_USER_ID || '', NOTIFYLK_API_KEY: process.env.NOTIFYLK_API_KEY || '', NOTIFYLK_SENDER_ID: process.env.NOTIFYLK_SENDER_ID || '',
+  TEXTLK_API_TOKEN: process.env.TEXTLK_API_TOKEN || '', TEXTLK_SENDER_ID: process.env.TEXTLK_SENDER_ID || '',
   TWILIO_SID: process.env.TWILIO_SID || '',
   TWILIO_TOKEN: process.env.TWILIO_TOKEN || '',
   TWILIO_FROM: process.env.TWILIO_FROM || '',

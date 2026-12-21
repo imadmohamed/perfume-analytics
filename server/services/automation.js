@@ -204,6 +204,19 @@ async function deliver(ch, to, subject, body) {
     return { status: 'sent', ref: r.messageId };
   }
   if (ch === 'sms') {
+    const num = String(to).replace(/[^\d]/g, ''); // gateways want 94771234567 (no plus)
+    if (cfg.NOTIFYLK_USER_ID && cfg.NOTIFYLK_API_KEY && cfg.NOTIFYLK_SENDER_ID) {
+      const r = await fetch('https://app.notify.lk/api/v1/send', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ user_id: cfg.NOTIFYLK_USER_ID, api_key: cfg.NOTIFYLK_API_KEY, sender_id: cfg.NOTIFYLK_SENDER_ID, to: num, message: body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.status !== 'success') throw new Error('Notify.lk: ' + String(j.message || j.status || r.status).slice(0, 150));
+      return { status: 'sent', ref: 'notifylk' };
+    }
+    if (cfg.TEXTLK_API_TOKEN && cfg.TEXTLK_SENDER_ID) {
+      const r = await fetch('https://app.text.lk/api/v3/sms/send', { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.TEXTLK_API_TOKEN, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ recipient: num, sender_id: cfg.TEXTLK_SENDER_ID, type: 'plain', message: body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || String(j.status).toLowerCase() === 'error') throw new Error('Text.lk: ' + String(j.message || r.status).slice(0, 150));
+      return { status: 'sent', ref: 'textlk' };
+    }
     if (!cfg.TWILIO_SID || !cfg.TWILIO_TOKEN || !cfg.TWILIO_FROM) return { status: 'dry_run' };
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${cfg.TWILIO_SID}/Messages.json`, { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(`${cfg.TWILIO_SID}:${cfg.TWILIO_TOKEN}`).toString('base64'), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ To: to, From: cfg.TWILIO_FROM, Body: body }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.message || 'Twilio error');

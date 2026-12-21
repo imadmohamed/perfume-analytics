@@ -308,6 +308,23 @@ test('staff can change ONLY their password, confirmed by an SMS code to the phon
   } finally { automation.sendSms = orig; }
 });
 
+test('SMS goes through the Sri Lankan gateways with the right request, and failures are reported', async () => {
+  const cfg = require('../server/config'), automation = require('../server/services/automation');
+  const realFetch = global.fetch, saved = { ...cfg }; let seen = null, reply = { ok: true, body: { status: 'success', data: 'Sent' } };
+  global.fetch = async (url, init) => { seen = { url, init }; return { ok: reply.ok, status: reply.ok ? 200 : 400, json: async () => reply.body }; };
+  try {
+    Object.assign(cfg, { NOTIFYLK_USER_ID: '123', NOTIFYLK_API_KEY: 'k', NOTIFYLK_SENDER_ID: 'CeylonDusk' });
+    assert.equal(await automation.sendSms('+94771234567', 'code 123456'), true);
+    assert.equal(seen.url, 'https://app.notify.lk/api/v1/send');
+    const p = new URLSearchParams(seen.init.body); assert.equal(p.get('to'), '94771234567'); assert.equal(p.get('sender_id'), 'CeylonDusk'); assert.equal(p.get('message'), 'code 123456');
+    reply = { ok: true, body: { status: 'error', message: 'bad sender' } };
+    await assert.rejects(() => automation.sendSms('+94771234567', 'x'), /Notify.lk/);
+    Object.assign(cfg, { NOTIFYLK_USER_ID: '', NOTIFYLK_API_KEY: '', NOTIFYLK_SENDER_ID: '', TEXTLK_API_TOKEN: 'tok', TEXTLK_SENDER_ID: 'CeylonDusk' }); reply = { ok: true, body: { status: 'success' } };
+    assert.equal(await automation.sendSms('+94771234567', 'hello'), true);
+    assert.equal(seen.url, 'https://app.text.lk/api/v3/sms/send'); assert.equal(seen.init.headers.Authorization, 'Bearer tok'); assert.equal(JSON.parse(seen.init.body).recipient, '94771234567');
+  } finally { global.fetch = realFetch; Object.assign(cfg, saved); }
+});
+
 test('demo products are seeded once: deleting them all does not bring them back on restart', async () => {
   const commerce = require('../server/services/commerce');
   const owner = await H.admin();
