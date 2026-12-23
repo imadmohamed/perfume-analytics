@@ -181,7 +181,7 @@ test('repeat-buyer segment is computed from real orders', async () => {
   const c = new Client(); await c.consent(ALL); await c.collect([pv('/')]);
   for (let i = 0; i < 2; i++) {
     await c.post('/api/store/cart/items', { product_id: 'vanille-souk', qty: 1 });
-    const o = await c.post('/api/store/checkout/complete', { name: 'Repeat Buyer', email: 'repeat@example.com', address: { line1: 'a', city: 'Colombo' }, payment_method: 'cod' });
+    const o = await c.post('/api/store/checkout/complete', { name: 'Repeat Buyer', email: 'repeat@example.com', phone: '0770000002', address: { line1: 'a', city: 'Colombo' }, payment_method: 'cod' });
     assert.equal(o.status, 200, o.text);
   }
   await owner.post('/api/admin/segments/recompute');
@@ -254,12 +254,34 @@ test('order confirmation email is queued for the buyer even without marketing co
   const o = await c.post('/api/store/checkout/complete', { name: 'Nimali Perera', email, phone: '+94771234567', address: { line1: '12 Galle Road', city: 'Colombo', country: 'Sri Lanka' }, payment_method: 'cod', consents: { email: false } });
   assert.equal(o.status, 200, o.text);
   await automation.processOutbox(20);
-  const row = db.get("SELECT * FROM outbox WHERE kind='order_confirmation' AND ref=?", 'order:' + o.json.order_id);
+  const row = db.get("SELECT * FROM outbox WHERE kind='order_confirmation' AND channel='email' AND ref=?", 'order:' + o.json.order_id);
   assert.ok(row, 'confirmation queued');
   assert.ok(['dry_run', 'sent'].includes(row.status), 'processed, not skipped: ' + row.status);
   for (const t of [o.json.order_id, 'Nimali', 'Citrus Medina', '2 x', 'LKR', '12 Galle Road', 'Colombo', 'Cash on delivery', 'TOTAL']) assert.ok((row.subject + row.body).includes(t), 'email contains ' + t);
   assert.ok(!/unsubscribe/i.test(row.body), 'service message has no marketing footer');
-  assert.equal(db.all("SELECT 1 FROM outbox WHERE kind='order_confirmation' AND ref=?", 'order:' + o.json.order_id).length, 1, 'only one email per order');
+  assert.equal(db.all("SELECT 1 FROM outbox WHERE kind='order_confirmation' AND channel='email' AND ref=?", 'order:' + o.json.order_id).length, 1, 'only one email per order');
+});
+
+test('order confirmation SMS goes to the delivery number, local 077 format works, phone is required', async () => {
+  const automation = require('../server/services/automation'), cfg = require('../server/config');
+  const c = new Client(); await c.consent(ALL);
+  assert.equal((await c.post('/api/store/cart/items', { product_id: 'citrus-medina', qty: 1 })).status, 200);
+  const order = { name: 'Kasun Silva', email: 'sms.me@example.com', address: { line1: '5 Kandy Road', city: 'Kandy', country: 'Sri Lanka' }, payment_method: 'cod', consents: { sms: false } };
+  for (const phone of [undefined, '12']) { const r = await c.post('/api/store/checkout/complete', { ...order, phone }); assert.equal(r.status, 400); assert.match(r.text, /mobile number/); }
+  const real = global.fetch, sent = []; const keep = { u: cfg.NOTIFYLK_USER_ID, k: cfg.NOTIFYLK_API_KEY, s: cfg.NOTIFYLK_SENDER_ID };
+  Object.assign(cfg, { NOTIFYLK_USER_ID: '1', NOTIFYLK_API_KEY: 'k', NOTIFYLK_SENDER_ID: 'CeylonDusk' });
+  global.fetch = async (url, o) => { if (!String(url).includes('notify.lk')) return real(url, o); sent.push(new URLSearchParams(o.body.toString())); return { ok: true, json: async () => ({ status: 'success' }) }; };
+  try {
+    const o = await c.post('/api/store/checkout/complete', { ...order, phone: '077 555 1234' });
+    assert.equal(o.status, 200, o.text);
+    await new Promise((r) => setTimeout(r, 200)); await automation.processOutbox(20);
+    const mine = sent.filter((p) => p.get('message').includes(o.json.order_id));
+    assert.equal(mine.length, 1, 'exactly one SMS');
+    assert.equal(mine[0].get('to'), '94775551234');
+    const msg = mine[0].get('message'); assert.match(msg, /LKR/); assert.match(msg, /cash on delivery/);
+    assert.ok(/^[\x20-\x7e]*$/.test(msg) && msg.length <= 160, `one plain SMS part, got ${msg.length}: ${msg}`);
+    assert.equal(db.get("SELECT status FROM outbox WHERE kind='order_confirmation' AND channel='sms' AND ref=?", 'order:' + o.json.order_id).status, 'sent');
+  } finally { global.fetch = real; Object.assign(cfg, { NOTIFYLK_USER_ID: keep.u, NOTIFYLK_API_KEY: keep.k, NOTIFYLK_SENDER_ID: keep.s }); }
 });
 
 test('staff can change ONLY their password, confirmed by an SMS code to the phone the owner registered', async () => {
@@ -270,7 +292,7 @@ test('staff can change ONLY their password, confirmed by an SMS code to the phon
   try {
     assert.equal((await owner.post('/api/admin/users', { email: 'otp.user@example.com', name: 'Mkt', role: 'marketing', password: 'Original-Pass-12345', phone: '+94771112233' })).status, 200);
     assert.equal((await owner.post('/api/admin/users', { email: 'nophone@example.com', name: 'NP', role: 'support', password: 'Original-Pass-12345' })).status, 200);
-    assert.equal((await owner.post('/api/admin/users', { email: 'badphone@example.com', role: 'support', password: 'Original-Pass-12345', phone: '0771112233' })).status, 400, 'phone needs a country code');
+    assert.equal((await owner.post('/api/admin/users', { email: 'badphone@example.com', role: 'support', password: 'Original-Pass-12345', phone: '771112233' })).status, 400, 'phone needs a country code');
     const list = await owner.get('/api/admin/users'); assert.ok(!JSON.stringify(list.json).includes('94771112233'), 'phone is masked in the list');
     const u = await H.admin('otp.user@example.com', 'Original-Pass-12345');
     const nop = await H.admin('nophone@example.com', 'Original-Pass-12345');

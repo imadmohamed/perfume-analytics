@@ -14,6 +14,7 @@ const DEFAULT_TEMPLATES = {
   'abandoned_cart.sms': ['', '{{shop_name}}: your bag is waiting ({{items_short}}). Complete your order: {{recover_url}}'],
   'abandoned_cart.whatsapp': ['', 'Hi {{first_name}}, you left {{items_short}} in your bag at {{shop_name}}. Complete your order here: {{recover_url}}'],
   'order_confirmation.email': ['Your {{shop_name}} order {{order_id}} is confirmed', 'Hi {{first_name}},\n\nThank you for your order. We have received it and will prepare it for delivery.\n\nOrder number: {{order_id}}\nDate: {{order_date}}\nPayment: {{payment_method}}\n\nYOUR ITEMS\n{{items}}\n\nSubtotal: {{subtotal}}\nDelivery: {{delivery}}\nTOTAL: {{total}}\n\nDELIVERING TO\n{{ship_to}}\n\nQuestions about your order? Reply to this email and quote {{order_id}}.\n\nWith thanks,\n{{shop_name}}\n{{shop_url_plain}}'],
+  'order_confirmation.sms': ['', '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. Quote the order number if you contact us.'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
@@ -68,7 +69,6 @@ function withFooter(ch, body, vars) {
 // ---------- order confirmation (a service message, not marketing: it needs no marketing consent) ----------
 const PAY_LABEL = { cod: 'Cash on delivery', card_hosted: 'Card, on our payment provider\'s secure page' };
 function onOrderPlaced(order, customerId, items, ship) {
-  const t = template('order_confirmation', 'email'); if (!t) return false;
   const c = db.get('SELECT * FROM customers WHERE id=?', customerId); if (!c || c.status !== 'active') return false;
   const money = (n) => `${order.currency} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
   const v = {
@@ -78,9 +78,13 @@ function onOrderPlaced(order, customerId, items, ship) {
     items: items.map((i) => `- ${i.qty} x ${i.name}: ${money(i.qty * i.price)}`).join('\n'),
     subtotal: money(order.subtotal), delivery: order.shipping ? money(order.shipping) : 'Free', total: money(order.total),
     ship_to: [ship?.name, ship?.line1, [ship?.city, ship?.country].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
-    shop_url_plain: origin(),
+    shop_url_plain: origin(), payment_short: order.payment_method === 'cod' ? 'cash on delivery' : 'card',
   };
-  return enqueue({ customerId, channel: 'email', kind: 'order_confirmation', subject: render(t.subject, v), body: render(t.body, v), ref: 'order:' + order.public_id, dedupeKey: 'order_confirmation:' + order.public_id });
+  const ref = 'order:' + order.public_id, key = 'order_confirmation:' + order.public_id; let queued = false;
+  const te = template('order_confirmation', 'email'), ts = template('order_confirmation', 'sms');
+  if (te && enqueue({ customerId, channel: 'email', kind: 'order_confirmation', subject: render(te.subject, v), body: render(te.body, v), ref, dedupeKey: key })) queued = true;
+  if (ts && order.ship_phone_enc && enqueue({ customerId, channel: 'sms', kind: 'order_confirmation', subject: '', body: render(ts.body, v), ref, dedupeKey: key + ':sms' })) queued = true;
+  return queued;
 }
 
 // ---------- triggers ----------
@@ -248,7 +252,10 @@ async function processOutbox(limit = 30) {
       if (to && suppressed(m.channel, to) ) to = null;
     } else {
       c = db.get('SELECT * FROM customers WHERE id=?', m.customer_id);
-      if (m.kind === 'order_confirmation') to = c && c.status === 'active' && c.email_enc ? C.decrypt(c.email_enc) : null; // service message: no marketing consent needed
+      if (m.kind === 'order_confirmation') { // service message: no marketing consent needed. SMS goes to the delivery number given for THIS order.
+        const enc = !c || c.status !== 'active' ? null : m.channel === 'sms' ? db.get('SELECT ship_phone_enc p FROM orders WHERE public_id=?', String(m.ref || '').slice(6))?.p : c.email_enc;
+        to = enc ? C.decrypt(enc) : null;
+      }
       else {
         to = contactOf(c, m.channel); // consent re-checked now, not at queue time
         if (to && suppressed(m.channel, to)) to = null;

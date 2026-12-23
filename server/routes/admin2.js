@@ -24,7 +24,7 @@ r.get('/marketing/overview', P('analytics.read'), h((req, res) => {
   const byKind = db.all('SELECT kind, channel, status, COUNT(*) n FROM outbox WHERE ts BETWEEN ? AND ? GROUP BY kind, channel, status', R.from, R.to);
   const rec = db.get("SELECT COUNT(*) n, COALESCE(SUM(total),0) rev FROM orders WHERE via_reminder=1 AND created_at BETWEEN ? AND ?", R.from, R.to);
   const optIn = db.get("SELECT COUNT(*) total, SUM(consent_email) email, SUM(consent_sms) sms, SUM(consent_whatsapp) whatsapp, SUM(consent_ads) ads, SUM(consent_profiling) profiling FROM customers WHERE status='active'");
-  res.json({ by_kind: byKind, cart_recovery: { orders: rec.n, revenue: rec.rev }, opt_in: optIn, providers: { email: process.env.SMTP_URL ? 'smtp' : 'dry-run', sms: process.env.TWILIO_SID ? 'twilio' : 'dry-run', whatsapp: process.env.WHATSAPP_TOKEN ? 'whatsapp-cloud' : 'dry-run' }, automation: S.get('automation') });
+  res.json({ by_kind: byKind, cart_recovery: { orders: rec.n, revenue: rec.rev }, opt_in: optIn, providers: { email: process.env.SMTP_URL ? 'smtp' : 'dry-run', sms: cfg.NOTIFYLK_USER_ID && cfg.NOTIFYLK_API_KEY && cfg.NOTIFYLK_SENDER_ID ? 'Notify.lk' : cfg.TEXTLK_API_TOKEN && cfg.TEXTLK_SENDER_ID ? 'Text.lk' : process.env.TWILIO_SID ? 'twilio' : 'dry-run', whatsapp: process.env.WHATSAPP_TOKEN ? 'whatsapp-cloud' : 'dry-run' }, automation: S.get('automation') });
 }));
 r.get('/marketing/templates', P('analytics.read'), h((req, res) => res.json(db.all('SELECT * FROM message_templates ORDER BY key'))));
 r.put('/marketing/templates/:key', P('campaigns.manage'), h((req, res) => {

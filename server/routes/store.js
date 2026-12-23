@@ -16,6 +16,7 @@ const privacy = require('../services/privacy');
 const r = express.Router();
 r.use(express.json({ limit: '50kb' }));
 const apiLimit = U.rateLimit({ windowMs: 60000, max: 180 });
+const orderLimit = U.rateLimit({ windowMs: 3600000, max: +process.env.ORDER_RATE_MAX || 20 }); // each order sends a paid SMS
 const authLimit = U.rateLimit({ windowMs: 15 * 60000, max: 15 });
 r.use(apiLimit);
 
@@ -238,13 +239,15 @@ r.post('/checkout/progress', h((req, res) => {
   res.json({ ok: true });
 }));
 
-r.post('/checkout/complete', h((req, res) => {
+r.post('/checkout/complete', orderLimit, h((req, res) => {
   const b = req.body || {}, c = cartCtx(req, res), view = commerce.cartView(c.id);
   if (!view.items.length) return res.status(400).json({ error: 'Your bag is empty' });
   const addr = b.address || {};
   if (!addr.line1 || !addr.city) return res.status(400).json({ error: 'Delivery address is required' });
   if (!['cod', 'card_hosted'].includes(b.payment_method)) return res.status(400).json({ error: 'Choose a payment method' });
   const loggedIn = crm.currentCustomer(req);
+  const phone = C.normPhone(b.phone || (loggedIn?.phone_enc ? C.decrypt(loggedIn.phone_enc) : ''));
+  if (!C.isPhone(phone)) return res.status(400).json({ error: 'Enter a valid mobile number, for example 077 123 4567. We send your order confirmation to it.' });
   const v = T.getVisitor(req);
   const attr = T.attributionFor(req);
   let result;
@@ -270,7 +273,7 @@ r.post('/checkout/complete', h((req, res) => {
           ft_source,ft_medium,ft_campaign,ft_channel,lt_source,lt_medium,lt_campaign,lt_channel,lnd_source,lnd_medium,lnd_campaign,lnd_channel,device_type,via_reminder)
           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         pub, customerRow.id, v?.id || null, attr?.session?.id || null, c.id, Date.now(), 'confirmed', view.subtotal, view.shipping, view.total, view.currency, b.payment_method,
-        C.encrypt(String(b.name || C.decrypt(customerRow.name_enc) || '').slice(0, 100)), C.encrypt(JSON.stringify({ line1: String(addr.line1).slice(0, 120), city: String(addr.city).slice(0, 60), country: String(addr.country || '').slice(0, 60) })), b.phone ? C.encrypt(C.normPhone(b.phone)) : null, 'purchase_' + pub,
+        C.encrypt(String(b.name || C.decrypt(customerRow.name_enc) || '').slice(0, 100)), C.encrypt(JSON.stringify({ line1: String(addr.line1).slice(0, 120), city: String(addr.city).slice(0, 60), country: String(addr.country || '').slice(0, 60) })), C.encrypt(phone), 'purchase_' + pub,
         f?.source || null, f?.medium || null, f?.campaign || null, f?.channel || null, l?.source || null, l?.medium || null, l?.campaign || null, l?.channel || null, n?.source || null, n?.medium || null, n?.campaign || null, n?.channel || null,
         attr?.session?.device_type || null, cart?.reminders_sent > 0 ? 1 : 0);
       for (const it of view.items) {
@@ -286,7 +289,7 @@ r.post('/checkout/complete', h((req, res) => {
   const { order, customer, created } = result;
   const ev = T.serverEvent(req, res, 'purchase', { eventId: order.event_id, props: { order_id: order.public_id, value: order.total, currency: order.currency, items: view.items.map((i) => ({ product_id: i.product_id, name: i.name, qty: i.qty, price: i.price })), user: userHashes(req, customer) }, path: pathOf(req) });
   if (created) automation.onRegistered(customer.id);
-  try { // confirmation email to the buyer; a mail problem must never fail the order
+  try { // confirmation email + SMS to the buyer; a delivery problem must never fail the order
     if (automation.onOrderPlaced(order, customer.id, view.items, { name: b.name, line1: addr.line1, city: addr.city, country: addr.country })) automation.processOutbox(5).catch(() => {});
   } catch (e) { console.error('[order-email]', e.message); }
   commerce.newBasket(res);

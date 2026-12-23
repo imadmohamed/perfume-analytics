@@ -27,6 +27,8 @@ const normEmail = (e) => String(e || '').trim().toLowerCase();
 const normPhone = (p) => {
   let s = String(p || '').trim().replace(/[^\d+]/g, '');
   if (s.startsWith('00')) s = '+' + s.slice(2);
+  if (/^0\d{9}$/.test(s)) s = '+94' + s.slice(1); // Sri Lankan local form: 0771234567
+  else if (/^94\d{9}$/.test(s)) s = '+' + s;
   return s;
 };
 const isEmail = (e) => /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/.test(e);
