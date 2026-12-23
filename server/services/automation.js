@@ -8,17 +8,18 @@ const S = require('./settings');
 const crm = require('./crm');
 const commerce = require('./commerce');
 
-const origin = () => cfg.STORE_ORIGIN || `http://localhost:${cfg.PORT}`;
+// STORE_ORIGIN once the own domain is live; until then Render tells us the public address itself
+const origin = () => (cfg.STORE_ORIGIN || process.env.RENDER_EXTERNAL_URL || `http://localhost:${cfg.PORT}`).replace(/\/$/, '');
 const DEFAULT_TEMPLATES = {
   'abandoned_cart.email': ['Still thinking it over, {{first_name}}?', 'Hi {{first_name}},\n\nYou left these in your bag at {{shop_name}}:\n\n{{items}}\n\nPick up where you left off: {{recover_url}}\n\nYou might also like:\n{{recommendations}}\n'],
   'abandoned_cart.sms': ['', '{{shop_name}}: your bag is waiting ({{items_short}}). Complete your order: {{recover_url}}'],
   'abandoned_cart.whatsapp': ['', 'Hi {{first_name}}, you left {{items_short}} in your bag at {{shop_name}}. Complete your order here: {{recover_url}}'],
   'order_confirmation.email': ['Your {{shop_name}} order {{order_id}} is confirmed', 'Hi {{first_name}},\n\nThank you for your order. We have received it and will prepare it for delivery.\n\nOrder number: {{order_id}}\nDate: {{order_date}}\nPayment: {{payment_method}}\n\nYOUR ITEMS\n{{items}}\n\nSubtotal: {{subtotal}}\nDelivery: {{delivery}}\nTOTAL: {{total}}\n\nDELIVERING TO\n{{ship_to}}\n\nQuestions about your order? Reply to this email and quote {{order_id}}.\n\nWith thanks,\n{{shop_name}}\n{{shop_url_plain}}'],
-  'order_confirmation.sms': ['', '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. Quote the order number if you contact us.'],
-  'order_packed.sms': ['', '{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon.'],
-  'order_shipped.sms': ['', '{{shop_name}}: Your order {{order_id}} has been shipped and is on its way.{{cod_note}}'],
-  'order_delivered.sms': ['', '{{shop_name}}: Your order {{order_id}} has been delivered. Thank you for shopping with us!'],
-  'order_cancelled.sms': ['', '{{shop_name}}: Your order {{order_id}} has been cancelled. If you did not expect this, please contact us.'],
+  'order_confirmation.sms': ['', '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. {{shop_url_plain}}'],
+  'order_packed.sms': ['', '{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon. {{shop_url_plain}}'],
+  'order_shipped.sms': ['', '{{shop_name}}: Your order {{order_id}} is on its way.{{cod_note}} {{shop_url_plain}}'],
+  'order_delivered.sms': ['', '{{shop_name}}: Your order {{order_id}} has been delivered. Thank you! Shop again: {{shop_url_plain}}'],
+  'order_cancelled.sms': ['', '{{shop_name}}: Your order {{order_id}} has been cancelled. Not expected? Contact us: {{shop_url_plain}}'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
@@ -27,7 +28,16 @@ const DEFAULT_TEMPLATES = {
   'retention.sms': ['', '{{shop_name}}: we picked a few fragrances for you: {{shop_url}}'],
   'retention.whatsapp': ['', 'Hi {{first_name}}, we picked a few fragrances for you: {{shop_url}}'],
 };
+// earlier default texts: replaced on start only if the owner never edited them
+const OLD_DEFAULTS = {
+  'order_confirmation.sms': '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. Quote the order number if you contact us.',
+  'order_packed.sms': '{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon.',
+  'order_shipped.sms': '{{shop_name}}: Your order {{order_id}} has been shipped and is on its way.{{cod_note}}',
+  'order_delivered.sms': '{{shop_name}}: Your order {{order_id}} has been delivered. Thank you for shopping with us!',
+  'order_cancelled.sms': '{{shop_name}}: Your order {{order_id}} has been cancelled. If you did not expect this, please contact us.',
+};
 function seedTemplates() {
+  for (const [k, was] of Object.entries(OLD_DEFAULTS)) db.run('UPDATE message_templates SET body=?, updated_at=? WHERE key=? AND body=?', DEFAULT_TEMPLATES[k][1], Date.now(), k, was);
   for (const [k, [subject, body]] of Object.entries(DEFAULT_TEMPLATES)) {
     db.run('INSERT OR IGNORE INTO message_templates(key,channel,subject,body,updated_at) VALUES(?,?,?,?,?)', k, k.split('.')[1], subject, body, Date.now());
   }
@@ -97,7 +107,7 @@ function onOrderStatus(order) {
   const kind = 'order_' + order.status; if (!ORDER_SMS.has(kind) || kind === 'order_confirmation' || !order.ship_phone_enc) return false;
   const t = template(kind, 'sms'); if (!t) return false;
   const total = `${order.currency} ${Number(order.total).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-  const v = { shop_name: 'Ceylon Dusk', order_id: order.public_id, total, cod_note: order.payment_method === 'cod' ? ` Please keep ${total} ready to pay on delivery.` : '' };
+  const v = { shop_name: 'Ceylon Dusk', shop_url_plain: origin(), order_id: order.public_id, total, cod_note: order.payment_method === 'cod' ? ` Please keep ${total} ready.` : '' };
   return enqueue({ customerId: order.customer_id, channel: 'sms', kind, subject: '', body: render(t.body, v), ref: 'order:' + order.public_id, dedupeKey: `${kind}:${order.public_id}:sms` });
 }
 

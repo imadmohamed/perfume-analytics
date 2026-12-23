@@ -320,6 +320,24 @@ test('orders page: list, status changes, cancel restocks once, failed SMS shows 
   } finally { global.fetch = real; Object.assign(cfg, { NOTIFYLK_USER_ID: keep.u, NOTIFYLK_API_KEY: keep.k, NOTIFYLK_SENDER_ID: keep.s }); }
 });
 
+test('order SMS texts: website link, one SMS part even for big totals, untouched old texts upgraded, owner edits kept', () => {
+  const A = require('../server/services/automation'); const keep = process.env.RENDER_EXTERNAL_URL; process.env.RENDER_EXTERNAL_URL = 'https://ceylondusk.onrender.com';
+  try {
+    db.run("UPDATE message_templates SET body='{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon.' WHERE key='order_packed.sms'");
+    db.run("UPDATE message_templates SET body='my own words' WHERE key='order_delivered.sms'");
+    A.seedTemplates();
+    assert.match(A.template('order_packed', 'sms').body, /shop_url_plain/); assert.equal(A.template('order_delivered', 'sms').body, 'my own words');
+    db.run('UPDATE message_templates SET body=? WHERE key=?', A.DEFAULT_TEMPLATES['order_delivered.sms'][1], 'order_delivered.sms');
+    const id = db.run("INSERT INTO customers(status) VALUES('active')").lastInsertRowid;
+    for (const status of ['packed', 'shipped', 'delivered', 'cancelled']) {
+      assert.ok(A.onOrderStatus({ public_id: 'ORD-LONGTEST123', status, currency: 'LKR', total: 1234500, payment_method: 'cod', ship_phone_enc: 'x', customer_id: id }));
+      const b = db.get("SELECT body FROM outbox WHERE kind=? AND ref='order:ORD-LONGTEST123'", 'order_' + status).body;
+      assert.ok(b.endsWith('https://ceylondusk.onrender.com') && b.length <= 160 && !b.includes('{{'), b.length + ' ' + b);
+    }
+    db.run("DELETE FROM outbox WHERE ref='order:ORD-LONGTEST123'"); db.run('DELETE FROM customers WHERE id=?', id);
+  } finally { if (keep === undefined) delete process.env.RENDER_EXTERNAL_URL; else process.env.RENDER_EXTERNAL_URL = keep; }
+});
+
 test('staff can change ONLY their password, confirmed by an SMS code to the phone the owner registered', async () => {
   const automation = require('../server/services/automation');
   const owner = await H.admin();
