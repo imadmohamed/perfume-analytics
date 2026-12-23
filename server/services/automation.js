@@ -200,6 +200,22 @@ function sendCampaign(campaignId, by) {
 const hourIn = (tz) => +new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: tz }).format(new Date()) % 24;
 const MARKETING = new Set(['abandoned_cart', 'welcome', 'retention', 'campaign']);
 
+// Keep the gateway's own reason (it may be in message, errors[] or data) so a failed SMS can be fixed; never log the key.
+function gatewayError(j, r, secret) {
+  const parts = [j.message, j.errors, j.error, j.data].filter((x) => x && (typeof x !== 'object' || Object.keys(x).length)).map((x) => (typeof x === 'string' ? x : JSON.stringify(x)));
+  let t = `${parts.join(' ') || j.status || 'no reason given'} (HTTP ${r.status ?? '?'})`;
+  if (secret) t = t.split(secret).join('***');
+  return t.slice(0, 220);
+}
+// Account health from Notify.lk: { active, balance }. Null when Notify.lk is not configured.
+async function smsAccount() {
+  if (!cfg.NOTIFYLK_USER_ID || !cfg.NOTIFYLK_API_KEY) return null;
+  const r = await fetch('https://app.notify.lk/api/v1/status?' + new URLSearchParams({ user_id: cfg.NOTIFYLK_USER_ID, api_key: cfg.NOTIFYLK_API_KEY }));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.status !== 'success') return { error: gatewayError(j, r, cfg.NOTIFYLK_API_KEY), sender_id: cfg.NOTIFYLK_SENDER_ID };
+  return { active: j.data?.active, balance: j.data?.acc_balance, sender_id: cfg.NOTIFYLK_SENDER_ID };
+}
+
 async function deliver(ch, to, subject, body) {
   if (ch === 'email') {
     if (!cfg.SMTP_URL) return { status: 'dry_run' };
@@ -212,13 +228,13 @@ async function deliver(ch, to, subject, body) {
     if (cfg.NOTIFYLK_USER_ID && cfg.NOTIFYLK_API_KEY && cfg.NOTIFYLK_SENDER_ID) {
       const r = await fetch('https://app.notify.lk/api/v1/send', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ user_id: cfg.NOTIFYLK_USER_ID, api_key: cfg.NOTIFYLK_API_KEY, sender_id: cfg.NOTIFYLK_SENDER_ID, to: num, message: body }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || j.status !== 'success') throw new Error('Notify.lk: ' + String(j.message || j.status || r.status).slice(0, 150));
+      if (!r.ok || j.status !== 'success') throw new Error('Notify.lk: ' + gatewayError(j, r, cfg.NOTIFYLK_API_KEY));
       return { status: 'sent', ref: 'notifylk' };
     }
     if (cfg.TEXTLK_API_TOKEN && cfg.TEXTLK_SENDER_ID) {
       const r = await fetch('https://app.text.lk/api/v3/sms/send', { method: 'POST', headers: { Authorization: 'Bearer ' + cfg.TEXTLK_API_TOKEN, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ recipient: num, sender_id: cfg.TEXTLK_SENDER_ID, type: 'plain', message: body }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok || String(j.status).toLowerCase() === 'error') throw new Error('Text.lk: ' + String(j.message || r.status).slice(0, 150));
+      if (!r.ok || String(j.status).toLowerCase() === 'error') throw new Error('Text.lk: ' + gatewayError(j, r, cfg.TEXTLK_API_TOKEN));
       return { status: 'sent', ref: 'textlk' };
     }
     if (!cfg.TWILIO_SID || !cfg.TWILIO_TOKEN || !cfg.TWILIO_FROM) return { status: 'dry_run' };
@@ -289,4 +305,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

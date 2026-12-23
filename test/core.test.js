@@ -284,6 +284,31 @@ test('order confirmation SMS goes to the delivery number, local 077 format works
   } finally { global.fetch = real; Object.assign(cfg, { NOTIFYLK_USER_ID: keep.u, NOTIFYLK_API_KEY: keep.k, NOTIFYLK_SENDER_ID: keep.s }); }
 });
 
+test('orders page: list, status changes, cancel restocks once, failed SMS shows the reason and can be resent', async () => {
+  const cfg = require('../server/config');
+  const owner = await H.admin(), c = new Client(); await c.consent(ALL);
+  const keep = { u: cfg.NOTIFYLK_USER_ID, k: cfg.NOTIFYLK_API_KEY, s: cfg.NOTIFYLK_SENDER_ID }, real = global.fetch; let ok = false;
+  Object.assign(cfg, { NOTIFYLK_USER_ID: '1', NOTIFYLK_API_KEY: 'secretkey', NOTIFYLK_SENDER_ID: 'X' });
+  global.fetch = async (url, o) => (!String(url).includes('notify.lk') ? real(url, o) : { ok, status: ok ? 200 : 400, json: async () => (ok ? { status: 'success' } : { status: 'error', errors: ['Invalid sender secretkey'] }) });
+  try {
+    const stock = () => db.get("SELECT stock FROM products WHERE id='citrus-medina'").stock, before = stock();
+    await c.post('/api/store/cart/items', { product_id: 'citrus-medina', qty: 2 });
+    const o = await c.post('/api/store/checkout/complete', { name: 'Order Person', email: 'orders.page@example.com', phone: '0775550000', address: { line1: '9 Temple Rd', city: 'Galle', country: 'Sri Lanka' }, payment_method: 'cod' });
+    const pid = o.json.order_id; await new Promise((r) => setTimeout(r, 200));
+    const find = async () => (await owner.get('/api/admin/orders')).json.rows.find((x) => x.order_id === pid);
+    let row = await find();
+    assert.equal(row.phone, '+94775550000'); assert.match(row.address, /9 Temple Rd, Galle/); assert.equal(row.items[0].qty, 2);
+    assert.equal(row.sms.status, 'failed'); assert.match(row.sms.error, /Invalid sender/); assert.ok(!row.sms.error.includes('secretkey'), 'API key never shown');
+    ok = true; assert.equal((await owner.post(`/api/admin/orders/${pid}/resend-sms`, {})).json.status, 'sent');
+    assert.equal((await owner.post(`/api/admin/orders/${pid}/resend-sms`, {})).status, 409, 'never sent twice');
+    const put = (status) => owner.req('PUT', `/api/admin/orders/${pid}/status`, { status });
+    assert.equal((await put('shipped')).status, 200); assert.equal((await find()).status, 'shipped'); assert.equal((await put('nonsense')).status, 400);
+    assert.equal(stock(), before - 2); assert.equal((await put('cancelled')).status, 200); assert.equal(stock(), before);
+    assert.equal((await put('cancelled')).status, 200); assert.equal(stock(), before, 'restocked once'); assert.equal((await put('confirmed')).status, 409);
+    assert.equal((await c.get('/api/admin/orders')).status, 401);
+  } finally { global.fetch = real; Object.assign(cfg, { NOTIFYLK_USER_ID: keep.u, NOTIFYLK_API_KEY: keep.k, NOTIFYLK_SENDER_ID: keep.s }); }
+});
+
 test('staff can change ONLY their password, confirmed by an SMS code to the phone the owner registered', async () => {
   const automation = require('../server/services/automation');
   const owner = await H.admin();
