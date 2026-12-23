@@ -260,7 +260,7 @@ r.put('/products/:id', P('inventory.manage'), h((req, res) => {
 
 // ================= Orders =================
 const ORDER_STATUS = ['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
-const smsOf = (pid) => db.get("SELECT status, error, sent_at FROM outbox WHERE kind='order_confirmation' AND channel='sms' AND ref=?", 'order:' + pid) || null;
+const smsOf = (pid) => db.all("SELECT id, kind, status, error, sent_at FROM outbox WHERE channel='sms' AND kind LIKE 'order_%' AND ref=? ORDER BY id", 'order:' + pid);
 function orderRow(o) {
   const a = o.ship_addr_enc ? JSON.parse(C.decrypt(o.ship_addr_enc) || '{}') : {};
   return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method,
@@ -272,25 +272,26 @@ r.get('/orders', P('customers.read_pii'), h((req, res) => {
   const counts = Object.fromEntries(db.all('SELECT status, COUNT(*) n FROM orders GROUP BY status').map((x) => [x.status, x.n]));
   res.json({ statuses: ORDER_STATUS, counts, rows: db.all('SELECT * FROM orders WHERE (? IS NULL OR status=?) ORDER BY id DESC LIMIT 200', st, st).map(orderRow) });
 }));
-r.put('/orders/:pid/status', P('inventory.manage'), h((req, res) => {
+r.put('/orders/:pid/status', P('inventory.manage'), h(async (req, res) => {
   const to = String(req.body?.status || ''); if (!ORDER_STATUS.includes(to)) return res.status(400).json({ error: 'Unknown status' });
   const out = db.tx(() => {
     const o = db.get('SELECT * FROM orders WHERE public_id=?', req.params.pid); if (!o) return { code: 404, error: 'Order not found' };
-    if (o.status === to) return { ok: true };
+    if (o.status === to) return { ok: true, same: true };
     if (o.status === 'cancelled') return { code: 409, error: 'A cancelled order cannot be reopened. Ask the customer to order again.' };
     db.run('UPDATE orders SET status=? WHERE id=?', to, o.id);
     if (to === 'cancelled') for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=?', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id); // goods go back on the shelf
     A.audit(req.admin, 'order_status', o.public_id, { from: o.status, to }); return { ok: true };
   });
   if (out.code) return res.status(out.code).json({ error: out.error });
-  res.json(out);
+  if (!out.same) { try { if (automation.onOrderStatus(db.get('SELECT * FROM orders WHERE public_id=?', req.params.pid))) await automation.processOutbox(30); } catch (e) { console.error('[order-status-sms]', e.message); } }
+  res.json({ ok: true, sms: smsOf(req.params.pid) });
 }));
 r.post('/orders/:pid/resend-sms', P('inventory.manage'), h(async (req, res) => {
-  const m = db.get("SELECT id, status FROM outbox WHERE kind='order_confirmation' AND channel='sms' AND ref=?", 'order:' + req.params.pid);
+  const m = smsOf(req.params.pid).find((x) => x.id === +req.body?.id);
   if (!m) return res.status(404).json({ error: 'No SMS exists for this order' });
   if (!['failed', 'dry_run', 'skipped'].includes(m.status)) return res.status(409).json({ error: 'This SMS was already sent' });
   db.run("UPDATE outbox SET status='queued', error=NULL, scheduled_at=0 WHERE id=?", m.id);
-  await automation.processOutbox(30); A.audit(req.admin, 'resend_order_sms', req.params.pid); res.json(smsOf(req.params.pid));
+  await automation.processOutbox(30); A.audit(req.admin, 'resend_order_sms', req.params.pid, { kind: m.kind }); res.json(smsOf(req.params.pid).find((x) => x.id === m.id));
 }));
 r.get('/sms/account', P('inventory.manage'), h(async (req, res) => { let a; try { a = await automation.smsAccount(); } catch (e) { a = { error: 'Could not reach the SMS provider' }; } res.json(a || {}); }));
 

@@ -298,13 +298,24 @@ test('orders page: list, status changes, cancel restocks once, failed SMS shows 
     const find = async () => (await owner.get('/api/admin/orders')).json.rows.find((x) => x.order_id === pid);
     let row = await find();
     assert.equal(row.phone, '+94775550000'); assert.match(row.address, /9 Temple Rd, Galle/); assert.equal(row.items[0].qty, 2);
-    assert.equal(row.sms.status, 'failed'); assert.match(row.sms.error, /Invalid sender/); assert.ok(!row.sms.error.includes('secretkey'), 'API key never shown');
-    ok = true; assert.equal((await owner.post(`/api/admin/orders/${pid}/resend-sms`, {})).json.status, 'sent');
-    assert.equal((await owner.post(`/api/admin/orders/${pid}/resend-sms`, {})).status, 409, 'never sent twice');
+    assert.equal(row.sms[0].status, 'failed'); assert.match(row.sms[0].error, /Invalid sender/); assert.ok(!row.sms[0].error.includes('secretkey'), 'API key never shown');
+    ok = true; assert.equal((await owner.post(`/api/admin/orders/${pid}/resend-sms`, { id: row.sms[0].id })).json.status, 'sent');
+    assert.equal((await owner.post(`/api/admin/orders/${pid}/resend-sms`, { id: row.sms[0].id })).status, 409, 'never sent twice');
     const put = (status) => owner.req('PUT', `/api/admin/orders/${pid}/status`, { status });
     assert.equal((await put('shipped')).status, 200); assert.equal((await find()).status, 'shipped'); assert.equal((await put('nonsense')).status, 400);
     assert.equal(stock(), before - 2); assert.equal((await put('cancelled')).status, 200); assert.equal(stock(), before);
     assert.equal((await put('cancelled')).status, 200); assert.equal(stock(), before, 'restocked once'); assert.equal((await put('confirmed')).status, 409);
+    const sms = (await find()).sms; // confirmed + shipped + cancelled, each once
+    assert.deepEqual(sms.map((x) => [x.kind, x.status]), [['order_confirmation', 'sent'], ['order_shipped', 'sent'], ['order_cancelled', 'sent']]);
+    for (const m of db.all("SELECT body FROM outbox WHERE channel='sms' AND ref=?", 'order:' + pid)) assert.ok(/^[\x20-\x7e]{20,160}$/.test(m.body) && m.body.includes(pid), m.body);
+    assert.match(db.get("SELECT body FROM outbox WHERE kind='order_shipped' AND ref=?", 'order:' + pid).body, /keep LKR .* ready/);
+    // back-and-forth does not repeat; two senders at once deliver once
+    await c.post('/api/store/cart/items', { product_id: 'citrus-medina', qty: 1 });
+    const o2 = (await c.post('/api/store/checkout/complete', { name: 'Order Person', email: 'orders.page@example.com', phone: '0775550000', address: { line1: '9 Temple Rd', city: 'Galle' }, payment_method: 'cod' })).json.order_id;
+    for (const st of ['packed', 'shipped', 'packed', 'shipped', 'delivered']) assert.equal((await owner.req('PUT', `/api/admin/orders/${o2}/status`, { status: st })).status, 200);
+    assert.deepEqual((await owner.get('/api/admin/orders')).json.rows.find((x) => x.order_id === o2).sms.map((x) => x.kind), ['order_confirmation', 'order_packed', 'order_shipped', 'order_delivered']);
+    const automation = require('../server/services/automation'); let calls = 0; const f = global.fetch; global.fetch = async (...x) => { if (String(x[0]).includes('notify.lk')) calls++; return f(...x); };
+    db.run("UPDATE outbox SET status='queued' WHERE kind='order_packed' AND ref=?", 'order:' + o2); await Promise.all([automation.processOutbox(50), automation.processOutbox(50)]); assert.equal(calls, 1, 'claimed once');
     assert.equal((await c.get('/api/admin/orders')).status, 401);
   } finally { global.fetch = real; Object.assign(cfg, { NOTIFYLK_USER_ID: keep.u, NOTIFYLK_API_KEY: keep.k, NOTIFYLK_SENDER_ID: keep.s }); }
 });

@@ -95,21 +95,28 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
     const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
     el.innerHTML = `<div class="kpis">${kpi('All orders', fmt.n(all))}${d.statuses.map((s) => kpi(cap(s), fmt.n(d.counts[s] || 0), s === 'confirmed' ? 'waiting for you' : '')).join('')}</div>
       <div id="smsacc"></div>
-      <div class="toolbar"><label>Show <select id="ost"><option value="">All</option>${d.statuses.map((s) => `<option value="${s}" ${s === st ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label><span class="sp"></span><button class="btn" id="oref">Refresh</button></div>
+      <div class="toolbar"><label>Show <select id="ost"><option value="">All</option>${d.statuses.map((s) => `<option value="${s}" ${s === st ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label><span class="muted">Changing a status sends the customer an SMS (once per status).</span><span class="sp"></span><button class="btn" id="oref">Refresh</button></div>
       <div id="omsg"></div>
       ${d.rows.length ? d.rows.map((o) => `<div class="card" style="margin-bottom:12px"><div class="toolbar" style="margin:0 0 8px"><b>${esc(o.order_id)}</b> ${pill(o.status, ORDER_PILL[o.status])} <span class="muted">${fmt.dt(o.created_at)}</span><span class="sp"></span><b>${fmt.money(o.total)}</b> <span class="muted">${o.payment_method === 'cod' ? 'Cash on delivery' : 'Card (not charged: no payment gateway yet)'}</span></div>
         <div class="grid g2"><div>${o.items.map((i) => `<div>${i.qty} × ${esc(i.name)} <span class="muted">${fmt.money(i.price * i.qty)}</span></div>`).join('')}<div class="muted">Delivery ${o.shipping ? fmt.money(o.shipping) : 'free'}</div></div>
         <div><b>${esc(o.name || 'Name removed')}</b><br>${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '<span class="muted">no phone</span>'}<br>${esc(o.address)}${o.customer_id ? `<br><a href="#/journey/${esc(o.customer_id)}">Customer ${esc(o.customer_id)}</a>` : ''}</div></div>
-        <div class="toolbar" style="margin:10px 0 0"><span>SMS confirmation: ${!o.sms ? pill('none') : o.sms.status === 'sent' ? pill('sent', 'g') : `${pill(o.sms.status === 'dry_run' ? 'not connected' : o.sms.status)} <span class="err">${esc(o.sms.error || '')}</span>`}</span>${can && o.sms && ['failed', 'dry_run', 'skipped'].includes(o.sms.status) ? ` <button class="btn sm" data-sms="${esc(o.order_id)}">Send SMS again</button>` : ''}<span class="sp"></span>
+        <div class="toolbar" style="margin:10px 0 0"><div><b style="font-size:12px">SMS to customer</b>${o.sms.length ? o.sms.map((m) => `<div style="margin-top:4px">${esc(cap(m.kind.replace('order_', '').replace('confirmation', 'confirmed')))}: ${pill(m.status === 'dry_run' ? 'not connected' : m.status, m.status === 'sent' ? 'g' : '')} <span class="err">${esc(m.error || '')}</span>${can && ['failed', 'dry_run', 'skipped'].includes(m.status) ? ` <button class="btn sm" data-sms="${esc(o.order_id)}" data-id="${m.id}">Send again</button>` : ''}</div>`).join('') : '<div class="muted">none</div>'}</div><span class="sp"></span>
         ${can && o.status !== 'cancelled' ? `<label>Status <select data-st="${esc(o.order_id)}" data-was="${esc(o.status)}">${d.statuses.map((s) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label>` : ''}</div></div>`).join('') : empty('No orders yet.')}`;
     $('#ost').onchange = () => { PAGES.orders.st = $('#ost').value; PAGES.orders.render(el); };
     $('#oref').onclick = () => PAGES.orders.render(el);
     const fail = (e) => { $('#omsg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; };
     $$('[data-st]').forEach((s) => (s.onchange = async () => {
-      if (s.value === 'cancelled' && !confirm('Cancel this order? The items go back into stock and it cannot be reopened.')) { s.value = s.dataset.was; return; }
-      try { await api(`/orders/${encodeURIComponent(s.dataset.st)}/status`, { method: 'PUT', body: { status: s.value } }); PAGES.orders.render(el); } catch (e) { s.value = s.dataset.was; fail(e); }
+      if (s.value === 'cancelled') { // asked inside the page, so it also works where browser pop-ups are blocked
+        const box = document.createElement('div'); box.className = 'note'; box.style.marginTop = '10px';
+        box.innerHTML = '<b>Cancel this order?</b> The items go back into stock, the customer gets an SMS, and it cannot be reopened. <button class="btn danger sm" data-y>Yes, cancel order</button> <button class="btn sm" data-n>Keep order</button>';
+        s.closest('.card').append(box); s.disabled = true;
+        const yes = await new Promise((ok) => { box.querySelector('[data-y]').onclick = () => ok(true); box.querySelector('[data-n]').onclick = () => ok(false); });
+        box.remove(); s.disabled = false; if (!yes) { s.value = s.dataset.was; return; }
+      }
+      s.disabled = true;
+      try { await api(`/orders/${encodeURIComponent(s.dataset.st)}/status`, { method: 'PUT', body: { status: s.value } }); PAGES.orders.render(el); } catch (e) { s.disabled = false; s.value = s.dataset.was; fail(e); }
     }));
-    $$('[data-sms]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { await api(`/orders/${encodeURIComponent(b.dataset.sms)}/resend-sms`, { method: 'POST' }); PAGES.orders.render(el); } catch (e) { b.disabled = false; fail(e); } }));
+    $$('[data-sms]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { await api(`/orders/${encodeURIComponent(b.dataset.sms)}/resend-sms`, { method: 'POST', body: { id: +b.dataset.id } }); PAGES.orders.render(el); } catch (e) { b.disabled = false; fail(e); } }));
     if (can) api('/sms/account').then((a) => { const x = $('#smsacc'); if (!x) return; x.innerHTML = a.error ? `<div class="note"><b>Notify.lk problem:</b> <span class="err">${esc(a.error)}</span></div>` : a.sender_id !== undefined ? `<div class="note">Notify.lk: ${a.active ? 'active' : '<b>not active</b>'} · balance <b>LKR ${esc(String(a.balance ?? '?'))}</b> · sender ID <b>${esc(a.sender_id || 'missing')}</b></div>` : '<div class="note">SMS is not connected.</div>'; }).catch(() => {});
   };
   el.innerHTML = '<p class="muted">Loading…</p>'; try { await load(); } catch (e) { el.innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }

@@ -15,6 +15,10 @@ const DEFAULT_TEMPLATES = {
   'abandoned_cart.whatsapp': ['', 'Hi {{first_name}}, you left {{items_short}} in your bag at {{shop_name}}. Complete your order here: {{recover_url}}'],
   'order_confirmation.email': ['Your {{shop_name}} order {{order_id}} is confirmed', 'Hi {{first_name}},\n\nThank you for your order. We have received it and will prepare it for delivery.\n\nOrder number: {{order_id}}\nDate: {{order_date}}\nPayment: {{payment_method}}\n\nYOUR ITEMS\n{{items}}\n\nSubtotal: {{subtotal}}\nDelivery: {{delivery}}\nTOTAL: {{total}}\n\nDELIVERING TO\n{{ship_to}}\n\nQuestions about your order? Reply to this email and quote {{order_id}}.\n\nWith thanks,\n{{shop_name}}\n{{shop_url_plain}}'],
   'order_confirmation.sms': ['', '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. Quote the order number if you contact us.'],
+  'order_packed.sms': ['', '{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon.'],
+  'order_shipped.sms': ['', '{{shop_name}}: Your order {{order_id}} has been shipped and is on its way.{{cod_note}}'],
+  'order_delivered.sms': ['', '{{shop_name}}: Your order {{order_id}} has been delivered. Thank you for shopping with us!'],
+  'order_cancelled.sms': ['', '{{shop_name}}: Your order {{order_id}} has been cancelled. If you did not expect this, please contact us.'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
@@ -67,6 +71,7 @@ function withFooter(ch, body, vars) {
 
 
 // ---------- order confirmation (a service message, not marketing: it needs no marketing consent) ----------
+const ORDER_SMS = new Set(['order_confirmation', 'order_packed', 'order_shipped', 'order_delivered', 'order_cancelled']);
 const PAY_LABEL = { cod: 'Cash on delivery', card_hosted: 'Card, on our payment provider\'s secure page' };
 function onOrderPlaced(order, customerId, items, ship) {
   const c = db.get('SELECT * FROM customers WHERE id=?', customerId); if (!c || c.status !== 'active') return false;
@@ -85,6 +90,15 @@ function onOrderPlaced(order, customerId, items, ship) {
   if (te && enqueue({ customerId, channel: 'email', kind: 'order_confirmation', subject: render(te.subject, v), body: render(te.body, v), ref, dedupeKey: key })) queued = true;
   if (ts && order.ship_phone_enc && enqueue({ customerId, channel: 'sms', kind: 'order_confirmation', subject: '', body: render(ts.body, v), ref, dedupeKey: key + ':sms' })) queued = true;
   return queued;
+}
+
+// SMS to the buyer when staff move the order on. One SMS per status per order, so switching back and forth never repeats a message.
+function onOrderStatus(order) {
+  const kind = 'order_' + order.status; if (!ORDER_SMS.has(kind) || kind === 'order_confirmation' || !order.ship_phone_enc) return false;
+  const t = template(kind, 'sms'); if (!t) return false;
+  const total = `${order.currency} ${Number(order.total).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const v = { shop_name: 'Ceylon Dusk', order_id: order.public_id, total, cod_note: order.payment_method === 'cod' ? ` Please keep ${total} ready to pay on delivery.` : '' };
+  return enqueue({ customerId: order.customer_id, channel: 'sms', kind, subject: '', body: render(t.body, v), ref: 'order:' + order.public_id, dedupeKey: `${kind}:${order.public_id}:sms` });
 }
 
 // ---------- triggers ----------
@@ -268,7 +282,7 @@ async function processOutbox(limit = 30) {
       if (to && suppressed(m.channel, to) ) to = null;
     } else {
       c = db.get('SELECT * FROM customers WHERE id=?', m.customer_id);
-      if (m.kind === 'order_confirmation') { // service message: no marketing consent needed. SMS goes to the delivery number given for THIS order.
+      if (ORDER_SMS.has(m.kind)) { // service message: no marketing consent needed. SMS goes to the delivery number given for THIS order.
         const enc = !c || c.status !== 'active' ? null : m.channel === 'sms' ? db.get('SELECT ship_phone_enc p FROM orders WHERE public_id=?', String(m.ref || '').slice(6))?.p : c.email_enc;
         to = enc ? C.decrypt(enc) : null;
       }
@@ -284,6 +298,8 @@ async function processOutbox(limit = 30) {
       const recent = db.get("SELECT 1 x FROM outbox WHERE customer_id=? AND id<>? AND kind IN ('abandoned_cart','welcome','retention','campaign') AND status IN ('sent','dry_run') AND sent_at>?", m.customer_id, m.id, Date.now() - a.frequency_cap_hours * 3600000);
       if (recent) { db.run('UPDATE outbox SET scheduled_at=? WHERE id=?', Date.now() + 3600000, m.id); continue; }
     }
+    // claim the row first: the timer and a live request can run at the same moment, and only one may send it
+    if (!db.run("UPDATE outbox SET status='sending' WHERE id=? AND status='queued'", m.id).changes) continue;
     try {
       const r = await deliver(m.channel, to, m.subject, m.body);
       db.run('UPDATE outbox SET status=?, sent_at=?, provider_ref=? WHERE id=?', r.status, Date.now(), r.ref || null, m.id); sent++;
@@ -305,4 +321,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

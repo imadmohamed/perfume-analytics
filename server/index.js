@@ -13,6 +13,7 @@ const jobs = require('./jobs');
 
 commerce.seedProducts();
 automation.seedTemplates();
+require('./db').run("UPDATE outbox SET status='failed', error='The server restarted while sending. It may or may not have arrived.' WHERE status='sending'");
 A.ensureOwner();
 
 const PUB = path.join(cfg.ROOT, 'public');
