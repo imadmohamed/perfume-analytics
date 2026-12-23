@@ -18,7 +18,8 @@
     "geoip-lite": "^1.4.10",
     "nodemailer": "^10.6.8",
     "rrweb": "^2.4.1",
-    "rrweb-player": "^2.4.1"
+    "rrweb-player": "^2.4.1",
+    "sharp": "^0.35.6"
   },
   "engines": {
     "node": ">=22.5"

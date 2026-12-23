@@ -60,7 +60,10 @@ function mountStore(app) {
   fs.mkdirSync(path.join(cfg.DATA_DIR, 'uploads'), { recursive: true });
   app.use('/uploads', express.static(path.join(cfg.DATA_DIR, 'uploads'), { maxAge: '7d', index: false, dotfiles: 'deny', setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'" }) }));
   app.use('/vendor', express.static(path.join(PUB, 'vendor'), { maxAge: '7d' }));
-  app.get('/product/:id', (req, res) => res.sendFile(path.join(PUB, 'store', 'product.html')));
+  const share = require('./services/share');
+  app.get('/product/:id', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.productPage(req.params.id)));
+  app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.homePage()));
+  app.get('/share/:id.jpg', (req, res, next) => { share.jpeg(req.params.id).then((f) => res.set('Cache-Control', 'public, max-age=86400').type('jpg').sendFile(f, { dotfiles: 'allow' })).catch(next); });
   app.get('/order/:id', (req, res) => res.sendFile(path.join(PUB, 'store', 'order.html')));
   app.use(express.static(path.join(PUB, 'store'), { extensions: ['html'], index: 'index.html' }));
   app.get('/tracker.js', (req, res) => res.sendFile(path.join(PUB, 'tracker.js')));

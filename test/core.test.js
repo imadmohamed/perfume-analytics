@@ -368,6 +368,22 @@ test('card payment (PayHere): hidden until connected, unpaid is never confirmed,
   } finally { Object.assign(cfg, { PAYHERE_MERCHANT_ID: '', PAYHERE_MERCHANT_SECRET: '' }); }
 });
 
+test('shared product links carry the photo, name and price for WhatsApp and other apps', async () => {
+  const fs = require('fs'), path = require('path'), cfg = require('../server/config'), base = H.getBase(), keep = process.env.RENDER_EXTERNAL_URL; process.env.RENDER_EXTERNAL_URL = base.replace('http:', 'https:');
+  const old = db.get("SELECT * FROM products WHERE id='citrus-medina'"); const get = async (u) => { const r = await fetch(u, { headers: { 'user-agent': 'WhatsApp/2.23' } }); return { r, t: await r.clone().text() }; };
+  const tag = (t, k) => (t.match(new RegExp(`(?:property|name)="${k}" content="([^"]*)"`)) || [])[1];
+  try {
+    db.run("UPDATE products SET image_url=?, images=?, name=?, price=19000 WHERE id='citrus-medina'", '/brand/products/afnan-9pm-1.webp', JSON.stringify(['/brand/products/afnan-9pm-1.webp']), '9 PM <b>"x"');
+    const { t } = await get(base + '/product/citrus-medina'); assert.match(tag(t, 'og:title'), /^9 PM &lt;b&gt;&quot;x&quot; by /); assert.ok(!t.includes('<b>"x"')); assert.match(tag(t, 'og:description'), /^LKR 19,000 · /);
+    const img = new URL(tag(t, 'og:image')); const r = await fetch(base + img.pathname + img.search), b = Buffer.from(await r.arrayBuffer());
+    assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.ok(b[0] === 0xff && b[1] === 0xd8 && b.length < 300000, 'small jpeg');
+    db.run("UPDATE products SET image_url=?, images=? WHERE id='citrus-medina'", 'https://cdn.example.com/a.jpg', '["https://cdn.example.com/a.jpg"]'); assert.equal(tag((await get(base + '/product/citrus-medina')).t, 'og:image'), 'https://cdn.example.com/a.jpg');
+    db.run("UPDATE products SET image_url=?, images=? WHERE id='citrus-medina'", '/uploads/../../../etc/passwd', '["/uploads/../../../etc/passwd"]'); assert.match(tag((await get(base + '/product/citrus-medina')).t, 'og:image'), /_shop\.jpg/);
+    db.run("UPDATE products SET active=0 WHERE id='citrus-medina'"); assert.equal(tag((await get(base + '/product/citrus-medina')).t, 'og:title'), undefined, 'hidden products leak nothing');
+    assert.ok(tag((await get(base + '/')).t, 'og:image')); assert.equal((await fetch(base + '/share/_shop.jpg')).status, 200);
+  } finally { db.run('UPDATE products SET image_url=?, images=?, name=?, price=?, active=? WHERE id=?', old.image_url, old.images, old.name, old.price, old.active, old.id); if (keep === undefined) delete process.env.RENDER_EXTERNAL_URL; else process.env.RENDER_EXTERNAL_URL = keep; }
+});
+
 test('staff can change ONLY their password, confirmed by an SMS code to the phone the owner registered', async () => {
   const automation = require('../server/services/automation');
   const owner = await H.admin();
