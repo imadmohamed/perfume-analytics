@@ -106,7 +106,7 @@ async function run() {
         await b.visit('/checkout', { seconds: rnd(15, 80) });
         if (k.status === 200 && willBuy) {
           const nm = b.name || pick(NAMES);
-          const r = await b.req('POST', '/api/store/checkout/complete', { name: nm, email: b.email || `guest.${n}@example.com`, phone: '+9477' + rnd(1000000, 9999999), address: { line1: 'Villa ' + rnd(1, 99), city: 'Dubai', country: 'United Arab Emirates' }, payment_method: pick(['cod', 'card_hosted']), consents: { email: chance(0.6), sms: chance(0.2), whatsapp: chance(0.3), ads: chance(0.3) } });
+          const r = await b.req('POST', '/api/store/checkout/complete', { name: nm, email: b.email || `guest.${n}@example.com`, phone: '+9477' + rnd(1000000, 9999999), address: { line1: 'Villa ' + rnd(1, 99), city: 'Dubai', country: 'United Arab Emirates' }, payment_method: 'cod', consents: { email: chance(0.6), sms: chance(0.2), whatsapp: chance(0.3), ads: chance(0.3) } });
           if (r.status === 200) { stats.orders++; await b.visit('/order-confirmation', { seconds: rnd(5, 20) }); }
         }
       }

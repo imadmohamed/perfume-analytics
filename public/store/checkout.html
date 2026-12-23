@@ -17,7 +17,7 @@ layout();
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="f" for="city">City</label><input class="t" id="city" autocomplete="address-level2" placeholder="Colombo" required></div><div><label class="f" for="country">Country</label><input class="t" id="country" autocomplete="country-name" value="Sri Lanka"></div></div>
     <h3 style="margin-top:22px">Payment</h3>
     <div data-pa-block class="pa-block"><label class="chk"><input type="radio" name="pm" value="cod" checked> <span>Cash on delivery</span></label>
-    <label class="chk"><input type="radio" name="pm" value="card_hosted"> <span>Pay by card on our payment provider's secure page <span class="muted">(this demo confirms without charging; card details are never entered on or stored by this site)</span></span></label></div>
+    ${s.card_enabled ? `<label class="chk"><input type="radio" name="pm" value="card_hosted"> <span>Pay by card <span class="muted">(you enter your card on PayHere's secure page; this site never sees it)</span></span></label>` : ''}</div>
     <h3 style="margin-top:22px">Stay in touch <span class="muted" style="font-size:14px">(optional)</span></h3>
     <p class="muted sans" style="font-size:13px">Order updates are always sent. Marketing only if you tick a box. Withdraw any time.</p>
     <label class="chk"><input type="checkbox" id="c-email"> Email me offers, new arrivals and bag reminders</label>
@@ -31,6 +31,7 @@ layout();
     e.preventDefault(); $('#err').textContent = ''; $('#pay').disabled = true;
     try {
       const r = await api('/checkout/complete', { method: 'POST', body: { name: $('#name').value, email: $('#email')?.value, phone: $('#phone').value, address: { line1: $('#line1').value, city: $('#city').value, country: $('#country').value }, payment_method: $('input[name=pm]:checked').value, consents: { email: $('#c-email').checked, sms: $('#c-sms').checked, whatsapp: $('#c-wa').checked, ads: $('#c-ads').checked } } });
+      if (r.pay) return payNow(r.pay);
       location.href = `/order/${r.order_id}?t=${encodeURIComponent(r.token)}`;
     } catch (er) { $('#err').textContent = er.message; $('#pay').disabled = false; }
   };

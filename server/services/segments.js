@@ -25,7 +25,7 @@ function compute() {
   for (const c of db.all("SELECT id FROM customers WHERE status='active'")) P('c', c.id);
   for (const v of db.all('SELECT id, customer_id, visit_count, last_seen, first_seen FROM visitors WHERE consent_analytics=1 AND customer_id IS NULL')) { const p = P('v', v.id); p.visits = v.visit_count; p.lastActive = v.last_seen; p.firstSeen = v.first_seen; }
   for (const r of db.all('SELECT customer_id id, SUM(visit_count) visits, MAX(last_seen) last, MIN(first_seen) first FROM visitors WHERE customer_id IS NOT NULL GROUP BY customer_id')) { const p = people.get('c:' + r.id); if (p) { p.visits = r.visits; p.lastActive = r.last; p.firstSeen = r.first; } }
-  for (const r of db.all("SELECT customer_id id, COUNT(*) n, SUM(total) s, MAX(created_at) last FROM orders WHERE customer_id IS NOT NULL AND status<>'cancelled' GROUP BY customer_id")) { const p = people.get('c:' + r.id); if (p) { p.orders = r.n; p.spent = r.s; p.lastOrder = r.last; p.lastActive = Math.max(p.lastActive, r.last); } }
+  for (const r of db.all("SELECT customer_id id, COUNT(*) n, SUM(total) s, MAX(created_at) last FROM orders WHERE customer_id IS NOT NULL AND status NOT IN ('cancelled','awaiting_payment') GROUP BY customer_id")) { const p = people.get('c:' + r.id); if (p) { p.orders = r.n; p.spent = r.s; p.lastOrder = r.last; p.lastActive = Math.max(p.lastActive, r.last); } }
   // product views / recent intent
   for (const r of db.all("SELECT customer_id id, COUNT(*) n FROM events WHERE name='view_item' AND customer_id IS NOT NULL GROUP BY customer_id")) { const p = people.get('c:' + r.id); if (p) p.views = r.n; }
   for (const r of db.all("SELECT visitor_id id, COUNT(*) n FROM events WHERE name='view_item' AND customer_id IS NULL GROUP BY visitor_id")) { const p = people.get('v:' + r.id); if (p) p.views = r.n; }
@@ -71,7 +71,7 @@ function compute() {
 function summary() {
   const counts = Object.fromEntries(db.all('SELECT segment, COUNT(*) n FROM segment_members GROUP BY segment').map((r) => [r.segment, r.n]));
   const cust = Object.fromEntries(db.all("SELECT segment, COUNT(*) n FROM segment_members WHERE person_type='c' GROUP BY segment").map((r) => [r.segment, r.n]));
-  const rev = Object.fromEntries(db.all("SELECT m.segment, SUM(o.total) r FROM segment_members m JOIN orders o ON o.customer_id=CAST(m.person_id AS INTEGER) AND o.status<>'cancelled' WHERE m.person_type='c' GROUP BY m.segment").map((r) => [r.segment, r.r]));
+  const rev = Object.fromEntries(db.all("SELECT m.segment, SUM(o.total) r FROM segment_members m JOIN orders o ON o.customer_id=CAST(m.person_id AS INTEGER) AND o.status NOT IN ('cancelled','awaiting_payment') WHERE m.person_type='c' GROUP BY m.segment").map((r) => [r.segment, r.r]));
   return SEGMENTS.map(([key, label, rule]) => ({ key, label, rule, members: counts[key] || 0, identified_customers: cust[key] || 0, anonymous: (counts[key] || 0) - (cust[key] || 0), lifetime_revenue: rev[key] || 0 }));
 }
 

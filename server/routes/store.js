@@ -12,6 +12,7 @@ const crm = require('../services/crm');
 const commerce = require('../services/commerce');
 const automation = require('../services/automation');
 const privacy = require('../services/privacy');
+const payhere = require('../services/payhere');
 
 const r = express.Router();
 r.use(express.json({ limit: '50kb' }));
@@ -231,7 +232,7 @@ r.post('/checkout/start', h((req, res) => {
     const ev = T.serverEvent(req, res, 'begin_checkout', { props: { items: view.items.map((i) => ({ product_id: i.product_id, name: i.name, qty: i.qty, price: i.price })), value: view.total, currency: view.currency }, path: pathOf(req) });
     event = { id: ev.event_id, name: 'begin_checkout', value: view.total, currency: view.currency, items: view.items.map((i) => ({ id: i.product_id, name: i.name, price: i.price, quantity: i.qty })) };
   }
-  res.json({ checkout_id: k.id, cart: view, event });
+  res.json({ checkout_id: k.id, cart: view, event, card_enabled: payhere.enabled() });
 }));
 r.post('/checkout/progress', h((req, res) => {
   const c = cartCtx(req, res);
@@ -245,6 +246,8 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
   const addr = b.address || {};
   if (!addr.line1 || !addr.city) return res.status(400).json({ error: 'Delivery address is required' });
   if (!['cod', 'card_hosted'].includes(b.payment_method)) return res.status(400).json({ error: 'Choose a payment method' });
+  const card = b.payment_method === 'card_hosted';
+  if (card && !payhere.enabled()) return res.status(400).json({ error: 'Card payment is not available yet. Please choose cash on delivery.' });
   const loggedIn = crm.currentCustomer(req);
   const phone = C.normPhone(b.phone || (loggedIn?.phone_enc ? C.decrypt(loggedIn.phone_enc) : ''));
   if (!C.isPhone(phone)) return res.status(400).json({ error: 'Enter a valid mobile number, for example 077 123 4567. We send your order confirmation to it.' });
@@ -272,7 +275,7 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
       const o = db.run(`INSERT INTO orders(public_id,customer_id,visitor_id,session_id,cart_id,created_at,status,subtotal,shipping,total,currency,payment_method,ship_name_enc,ship_addr_enc,ship_phone_enc,event_id,
           ft_source,ft_medium,ft_campaign,ft_channel,lt_source,lt_medium,lt_campaign,lt_channel,lnd_source,lnd_medium,lnd_campaign,lnd_channel,device_type,via_reminder)
           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        pub, customerRow.id, v?.id || null, attr?.session?.id || null, c.id, Date.now(), 'confirmed', view.subtotal, view.shipping, view.total, view.currency, b.payment_method,
+        pub, customerRow.id, v?.id || null, attr?.session?.id || null, c.id, Date.now(), card ? 'awaiting_payment' : 'confirmed', view.subtotal, view.shipping, view.total, view.currency, b.payment_method,
         C.encrypt(String(b.name || C.decrypt(customerRow.name_enc) || '').slice(0, 100)), C.encrypt(JSON.stringify({ line1: String(addr.line1).slice(0, 120), city: String(addr.city).slice(0, 60), country: String(addr.country || '').slice(0, 60) })), C.encrypt(phone), 'purchase_' + pub,
         f?.source || null, f?.medium || null, f?.campaign || null, f?.channel || null, l?.source || null, l?.medium || null, l?.campaign || null, l?.channel || null, n?.source || null, n?.medium || null, n?.campaign || null, n?.channel || null,
         attr?.session?.device_type || null, cart?.reminders_sent > 0 ? 1 : 0);
@@ -287,14 +290,33 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
   } catch (e) { if (e.status) return res.status(e.status).json({ error: e.message }); throw e; }
 
   const { order, customer, created } = result;
-  const ev = T.serverEvent(req, res, 'purchase', { eventId: order.event_id, props: { order_id: order.public_id, value: order.total, currency: order.currency, items: view.items.map((i) => ({ product_id: i.product_id, name: i.name, qty: i.qty, price: i.price })), user: userHashes(req, customer) }, path: pathOf(req) });
   if (created) automation.onRegistered(customer.id);
-  try { // confirmation email + SMS to the buyer; a delivery problem must never fail the order
-    if (automation.onOrderPlaced(order, customer.id, view.items, { name: b.name, line1: addr.line1, city: addr.city, country: addr.country })) automation.processOutbox(5).catch(() => {});
-  } catch (e) { console.error('[order-email]', e.message); }
   commerce.newBasket(res);
   const tok = C.sign({ oid: order.public_id, exp: Date.now() + 86400000 });
+  // card: nothing is confirmed, messaged or counted as a sale until PayHere's signed notice arrives
+  if (card) return res.json({ ok: true, order_id: order.public_id, total: order.total, currency: order.currency, token: tok, pay: payhere.form(order, automation.origin(), tok) });
+  const ev = recordPurchase(req, res, order, customer);
+  confirmToBuyer(order);
   res.json({ ok: true, order_id: order.public_id, total: order.total, currency: order.currency, token: tok, recorded: ev.recorded });
+}));
+
+function recordPurchase(req, res, order, customer) { // idempotent: the event id belongs to the order
+  const items = db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', order.id);
+  return T.serverEvent(req, res, 'purchase', { eventId: order.event_id, props: { order_id: order.public_id, value: order.total, currency: order.currency, items, user: customer ? userHashes(req, customer) : undefined }, path: pathOf(req) });
+}
+function confirmToBuyer(order) { // confirmation email + SMS; a delivery problem must never fail the order
+  try {
+    const a = JSON.parse(C.decrypt(order.ship_addr_enc) || '{}');
+    if (automation.onOrderPlaced(order, order.customer_id, db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', order.id), { name: C.decrypt(order.ship_name_enc), ...a })) automation.processOutbox(5).catch(() => {});
+  } catch (e) { console.error('[order-confirmation]', e.message); }
+}
+
+// PayHere's server calls this (form-encoded). Only a correct signature, order, amount and currency can mark an order paid.
+r.post('/payhere/notify', express.urlencoded({ extended: false, limit: '20kb' }), h((req, res) => {
+  const out = payhere.notify(req.body);
+  if (!out.ok) { console.error('[payhere] rejected notice'); return res.status(400).send('rejected'); }
+  if (out.paid) confirmToBuyer(out.paid);
+  res.send('ok');
 }));
 
 // Thank-you page data: the browser pixels fire with the SAME event_id the server used, enabling de-duplication.
@@ -305,6 +327,10 @@ r.get('/orders/:pid', h((req, res) => {
   if (!o) return res.status(404).json({ error: 'Not found' });
   const items = db.all('SELECT product_id id, name, qty quantity, price FROM order_items WHERE order_id=?', o.id);
   const v = T.getVisitor(req);
+  if (o.status === 'awaiting_payment' || (o.payment_method === 'card_hosted' && !['paid', 'chargedback'].includes(o.payment_status) && o.paid_at === null && o.status === 'cancelled')) {
+    return res.json({ order_id: o.public_id, total: o.total, currency: o.currency, status: o.status, items, payment_method: o.payment_method, payment_status: o.payment_status, pay: o.status === 'awaiting_payment' && payhere.enabled() ? payhere.form(o, automation.origin(), req.query.t) : null });
+  }
+  if (o.payment_method === 'card_hosted' && o.payment_status === 'paid') recordPurchase(req, res, o, db.get('SELECT * FROM customers WHERE id=?', o.customer_id));
   let user;
   if (v?.consent_marketing && o.customer_id) { const c = db.get('SELECT * FROM customers WHERE id=?', o.customer_id); user = c && userHashes(req, c); }
   res.json({ order_id: o.public_id, total: o.total, currency: o.currency, status: o.status, items, payment_method: o.payment_method,

@@ -49,9 +49,9 @@ r.get('/overview', ...read, h((req, res) => {
   const s = db.get(`SELECT COUNT(*) sessions, COUNT(DISTINCT visitor_id) visitors, SUM(is_new_visitor) new_sessions, SUM(engaged) engaged, SUM(converted) converted,
       AVG(MAX(last_activity - started_at, active_ms)) avg_duration, AVG(active_ms) avg_active, SUM(pageviews) pageviews, SUM(clicks) clicks FROM sessions WHERE started_at BETWEEN ? AND ?`, ...W);
   const newVisitors = db.get('SELECT COUNT(*) n FROM visitors WHERE first_seen BETWEEN ? AND ?', ...W).n;
-  const o = db.get("SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, COUNT(DISTINCT customer_id) buyers FROM orders WHERE created_at BETWEEN ? AND ? AND status<>'cancelled'", ...W);
+  const o = db.get("SELECT COUNT(*) orders, COALESCE(SUM(total),0) revenue, COUNT(DISTINCT customer_id) buyers FROM orders WHERE created_at BETWEEN ? AND ? AND status NOT IN ('cancelled','awaiting_payment')", ...W);
   const ts = db.all(`SELECT ${R.bucket('started_at')} d, COUNT(*) sessions, COUNT(DISTINCT visitor_id) visitors, SUM(pageviews) pageviews FROM sessions WHERE started_at BETWEEN ? AND ? GROUP BY d ORDER BY d`, ...W);
-  const ots = db.all(`SELECT ${R.bucket('created_at')} d, COUNT(*) orders, SUM(total) revenue FROM orders WHERE created_at BETWEEN ? AND ? AND status<>'cancelled' GROUP BY d`, ...W);
+  const ots = db.all(`SELECT ${R.bucket('created_at')} d, COUNT(*) orders, SUM(total) revenue FROM orders WHERE created_at BETWEEN ? AND ? AND status NOT IN ('cancelled','awaiting_payment') GROUP BY d`, ...W);
   const om = Object.fromEntries(ots.map((x) => [x.d, x]));
   const series = ts.map((x) => ({ ...x, orders: om[x.d]?.orders || 0, revenue: om[x.d]?.revenue || 0 }));
   for (const x of ots) if (!ts.find((t) => t.d === x.d)) series.push({ d: x.d, sessions: 0, visitors: 0, pageviews: 0, orders: x.orders, revenue: x.revenue });
@@ -188,8 +188,8 @@ r.get('/journey', ...read, h((req, res) => {
 
 // ---------- 5. Customers ----------
 const CUST_SELECT = `SELECT c.*,
-  (SELECT COUNT(*) FROM orders o WHERE o.customer_id=c.id AND o.status<>'cancelled') orders,
-  (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id=c.id AND o.status<>'cancelled') spent,
+  (SELECT COUNT(*) FROM orders o WHERE o.customer_id=c.id AND o.status NOT IN ('cancelled','awaiting_payment')) orders,
+  (SELECT COALESCE(SUM(total),0) FROM orders o WHERE o.customer_id=c.id AND o.status NOT IN ('cancelled','awaiting_payment')) spent,
   (SELECT COALESCE(SUM(visit_count),0) FROM visitors v WHERE v.customer_id=c.id) visits,
   (SELECT MAX(last_seen) FROM visitors v WHERE v.customer_id=c.id) last_visit,
   (SELECT MIN(first_seen) FROM visitors v WHERE v.customer_id=c.id) first_visit,
@@ -319,7 +319,7 @@ const DIMS = { channel: 's.channel', source_medium: "s.source || ' / ' || s.medi
 r.get('/sources', ...read, h((req, res) => {
   const R = range(req), dim = DIMS[req.query.dim] ? req.query.dim : 'channel';
   const rows = db.all(`SELECT ${DIMS[dim]} name, COUNT(*) sessions, COUNT(DISTINCT s.visitor_id) visitors, SUM(s.is_new_visitor) new_visitors, SUM(s.engaged) engaged, ROUND(AVG(s.active_ms)/1000.0) avg_active_s, SUM(s.converted) conversions, COALESCE(SUM(o.total),0) revenue
-      FROM sessions s LEFT JOIN orders o ON o.session_id=s.id AND o.status<>'cancelled' WHERE s.started_at BETWEEN ? AND ? GROUP BY 1 ORDER BY sessions DESC LIMIT 200`, R.from, R.to)
+      FROM sessions s LEFT JOIN orders o ON o.session_id=s.id AND o.status NOT IN ('cancelled','awaiting_payment') WHERE s.started_at BETWEEN ? AND ? GROUP BY 1 ORDER BY sessions DESC LIMIT 200`, R.from, R.to)
     .map((x) => ({ ...x, engagement_rate: pct(x.engaged, x.sessions), conversion_rate: pct(x.conversions, x.sessions) }));
   const series = db.all(`SELECT ${R.bucket('s.started_at')} d, s.channel, COUNT(*) n FROM sessions s WHERE s.started_at BETWEEN ? AND ? GROUP BY d, s.channel ORDER BY d`, R.from, R.to);
   if (req.query.format === 'csv') return sendCsv(req, res, rows, ['name', 'sessions', 'visitors', 'new_visitors', 'engaged', 'engagement_rate', 'avg_active_s', 'conversions', 'conversion_rate', 'revenue'], 'traffic-' + dim);
@@ -329,7 +329,7 @@ r.get('/sources', ...read, h((req, res) => {
 // ---------- 11. Campaign performance ----------
 r.get('/campaigns', ...read, h((req, res) => {
   const R = range(req), model = { first: 'ft', last: 'lt', lnd: 'lnd' }[req.query.model] || 'lnd';
-  const orders = db.all(`SELECT ${model}_campaign campaign, ${model}_source source, ${model}_medium medium, COUNT(*) orders, SUM(total) revenue, COUNT(DISTINCT customer_id) buyers FROM orders WHERE created_at BETWEEN ? AND ? AND status<>'cancelled' AND ${model}_campaign IS NOT NULL GROUP BY 1,2,3`, R.from, R.to);
+  const orders = db.all(`SELECT ${model}_campaign campaign, ${model}_source source, ${model}_medium medium, COUNT(*) orders, SUM(total) revenue, COUNT(DISTINCT customer_id) buyers FROM orders WHERE created_at BETWEEN ? AND ? AND status NOT IN ('cancelled','awaiting_payment') AND ${model}_campaign IS NOT NULL GROUP BY 1,2,3`, R.from, R.to);
   const sess = db.all(`SELECT campaign, source, medium, COUNT(*) sessions, COUNT(DISTINCT visitor_id) visitors, SUM(is_new_visitor) new_visitors, SUM(engaged) engaged FROM sessions WHERE started_at BETWEEN ? AND ? AND campaign IS NOT NULL GROUP BY 1,2,3`, R.from, R.to);
   const days0 = new Date(R.from + R.off).toISOString().slice(0, 10), days1 = new Date(R.to + R.off).toISOString().slice(0, 10);
   const spend = db.all('SELECT campaign, source, medium, SUM(amount) amount FROM campaign_spend WHERE day BETWEEN ? AND ? GROUP BY 1,2,3', days0, days1);
@@ -339,7 +339,7 @@ r.get('/campaigns', ...read, h((req, res) => {
   for (const x of orders) Object.assign(get(x.campaign, x.source, x.medium), { orders: x.orders, revenue: x.revenue, buyers: x.buyers });
   for (const x of spend) get(x.campaign, x.source, x.medium).spend = x.amount;
   const rows = [...map.values()].map((x) => ({ ...x, conversion_rate: pct(x.orders, x.sessions), aov: x.orders ? +(x.revenue / x.orders).toFixed(2) : 0, roas: x.spend ? +(x.revenue / x.spend).toFixed(2) : null, cpa: x.spend && x.orders ? +(x.spend / x.orders).toFixed(2) : null, engagement_rate: pct(x.engaged, x.sessions) })).sort((a, b) => b.revenue - a.revenue || b.sessions - a.sessions);
-  const unattributed = db.get(`SELECT COUNT(*) n, COALESCE(SUM(total),0) r FROM orders WHERE created_at BETWEEN ? AND ? AND status<>'cancelled' AND ${model}_campaign IS NULL`, R.from, R.to);
+  const unattributed = db.get(`SELECT COUNT(*) n, COALESCE(SUM(total),0) r FROM orders WHERE created_at BETWEEN ? AND ? AND status NOT IN ('cancelled','awaiting_payment') AND ${model}_campaign IS NULL`, R.from, R.to);
   if (req.query.format === 'csv') return sendCsv(req, res, rows, ['campaign', 'source', 'medium', 'sessions', 'visitors', 'new_visitors', 'engagement_rate', 'orders', 'revenue', 'aov', 'conversion_rate', 'spend', 'roas', 'cpa'], 'campaign-performance');
   res.json({ model: req.query.model || 'lnd', rows, unattributed: { orders: unattributed.n, revenue: unattributed.r }, spend: db.all('SELECT * FROM campaign_spend ORDER BY day DESC LIMIT 100') });
 }));

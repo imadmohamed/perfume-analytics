@@ -338,6 +338,36 @@ test('order SMS texts: website link, one SMS part even for big totals, untouched
   } finally { if (keep === undefined) delete process.env.RENDER_EXTERNAL_URL; else process.env.RENDER_EXTERNAL_URL = keep; }
 });
 
+test('card payment (PayHere): hidden until connected, unpaid is never confirmed, only a genuine notice confirms, unpaid orders expire', async () => {
+  const cfg = require('../server/config'), PH = require('../server/services/payhere'); const c = new Client(); await c.consent(ALL); const owner = await H.admin();
+  const stock = () => db.get("SELECT stock FROM products WHERE id='citrus-medina'").stock;
+  const add = () => c.post('/api/store/cart/items', { product_id: 'citrus-medina', qty: 1 });
+  const buy = () => c.post('/api/store/checkout/complete', { name: 'Card Buyer', email: 'card@example.com', phone: '0771112222', address: { line1: '1 Rd', city: 'Colombo' }, payment_method: 'card_hosted' });
+  await add(); assert.equal((await c.post('/api/store/checkout/start', {})).json.card_enabled, false); assert.equal((await buy()).status, 400);
+  Object.assign(cfg, { PAYHERE_MERCHANT_ID: '121XXXX', PAYHERE_MERCHANT_SECRET: 'topsecret' });
+  try {
+    const revenue = async () => (await owner.get('/api/admin/overview')).json.kpis.revenue, r0 = await revenue(), s0 = stock();
+    const o = await buy(); assert.equal(o.status, 200, o.text); const id = o.json.order_id, f = o.json.pay.fields;
+    assert.ok(!o.text.includes('topsecret')); assert.match(f.amount, /^\d+\.\d\d$/); assert.equal(f.hash, PH.md5('121XXXX' + id + f.amount + 'LKR' + PH.md5('topsecret')));
+    const row = () => db.get('SELECT * FROM orders WHERE public_id=?', id), msgs = () => db.get("SELECT COUNT(*) n FROM outbox WHERE ref=?", 'order:' + id).n;
+    assert.equal(row().status, 'awaiting_payment'); assert.equal(msgs(), 0, 'no confirmation before payment'); assert.equal(await revenue(), r0); assert.equal(stock(), s0 - 1);
+    assert.equal((await owner.req('PUT', `/api/admin/orders/${id}/status`, { status: 'shipped' })).status, 409);
+    const page = await c.get(`/api/store/orders/${id}?t=${encodeURIComponent(o.json.token)}`); assert.equal(page.json.event, undefined); assert.ok(page.json.pay);
+    const notice = (oid, amount, code, secret = 'topsecret', cur = 'LKR') => ({ merchant_id: '121XXXX', order_id: oid, payment_id: 'P1', payhere_amount: amount, payhere_currency: cur, status_code: code, md5sig: PH.md5('121XXXX' + oid + amount + cur + code + PH.md5(secret)) });
+    const send = async (b) => (await fetch(H.getBase() + '/api/store/payhere/notify', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(b) })).status;
+    assert.equal(await send(notice(id, f.amount, '2', 'wrong')), 400, 'forged'); assert.equal(row().status, 'awaiting_payment');
+    assert.equal(await send({ ...notice(id, f.amount, '-2'), status_code: '2' }), 400, 'altered status');
+    assert.equal(await send(notice(id, '1.00', '2')), 200); assert.equal(row().status, 'awaiting_payment', 'wrong amount is not a payment');
+    assert.equal(await send(notice(id, f.amount, '-2')), 200); assert.equal(row().status, 'awaiting_payment');
+    assert.equal(await send(notice(id, f.amount, '2')), 200); assert.equal(row().status, 'confirmed'); assert.equal(row().payment_status, 'paid');
+    assert.equal(await send(notice(id, f.amount, '2')), 200); assert.equal(msgs(), 2, 'one email and one SMS, even when the notice repeats'); assert.ok(await revenue() > r0);
+    assert.ok((await c.get(`/api/store/orders/${id}?t=${encodeURIComponent(o.json.token)}`)).json.event.id);
+    await add(); const o2 = await buy(), id2 = o2.json.order_id, s1 = stock(); assert.equal(PH.expireUnpaid(), 0);
+    PH.expireUnpaid(Date.now() + 2 * 3600000); assert.equal(stock(), s1 + 1); assert.equal(db.get('SELECT status FROM orders WHERE public_id=?', id2).status, 'cancelled');
+    assert.equal(await send(notice(id2, o2.json.pay.fields.amount, '2')), 200); const late = db.get('SELECT * FROM orders WHERE public_id=?', id2); assert.deepEqual([late.status, late.payment_status], ['cancelled', 'paid_after_cancel']);
+  } finally { Object.assign(cfg, { PAYHERE_MERCHANT_ID: '', PAYHERE_MERCHANT_SECRET: '' }); }
+});
+
 test('staff can change ONLY their password, confirmed by an SMS code to the phone the owner registered', async () => {
   const automation = require('../server/services/automation');
   const owner = await H.admin();

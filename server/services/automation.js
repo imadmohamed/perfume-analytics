@@ -82,7 +82,7 @@ function withFooter(ch, body, vars) {
 
 // ---------- order confirmation (a service message, not marketing: it needs no marketing consent) ----------
 const ORDER_SMS = new Set(['order_confirmation', 'order_packed', 'order_shipped', 'order_delivered', 'order_cancelled']);
-const PAY_LABEL = { cod: 'Cash on delivery', card_hosted: 'Card, on our payment provider\'s secure page' };
+const PAY_LABEL = { cod: 'Cash on delivery', card_hosted: 'Paid by card' };
 function onOrderPlaced(order, customerId, items, ship) {
   const c = db.get('SELECT * FROM customers WHERE id=?', customerId); if (!c || c.status !== 'active') return false;
   const money = (n) => `${order.currency} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
@@ -93,7 +93,7 @@ function onOrderPlaced(order, customerId, items, ship) {
     items: items.map((i) => `- ${i.qty} x ${i.name}: ${money(i.qty * i.price)}`).join('\n'),
     subtotal: money(order.subtotal), delivery: order.shipping ? money(order.shipping) : 'Free', total: money(order.total),
     ship_to: [ship?.name, ship?.line1, [ship?.city, ship?.country].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
-    shop_url_plain: origin(), payment_short: order.payment_method === 'cod' ? 'cash on delivery' : 'card',
+    shop_url_plain: origin(), payment_short: order.payment_method === 'cod' ? 'cash on delivery' : 'paid by card',
   };
   const ref = 'order:' + order.public_id, key = 'order_confirmation:' + order.public_id; let queued = false;
   const te = template('order_confirmation', 'email'), ts = template('order_confirmation', 'sms');
@@ -191,7 +191,7 @@ function queueRetention() {
   const a = S.get('automation').retention;
   if (!a.enabled) return 0;
   let n = 0; const now = Date.now();
-  for (const c of db.all(`SELECT c.*, (SELECT MAX(created_at) FROM orders o WHERE o.customer_id=c.id AND o.status<>'cancelled') last_order FROM customers c WHERE c.status='active' AND (c.consent_email OR c.consent_sms OR c.consent_whatsapp)`)) {
+  for (const c of db.all(`SELECT c.*, (SELECT MAX(created_at) FROM orders o WHERE o.customer_id=c.id AND o.status NOT IN ('cancelled','awaiting_payment')) last_order FROM customers c WHERE c.status='active' AND (c.consent_email OR c.consent_sms OR c.consent_whatsapp)`)) {
     if (!c.last_order || now - c.last_order < a.after_days * 86400000) continue;
     if (db.get("SELECT 1 x FROM outbox WHERE customer_id=? AND kind='retention' AND ts>? AND status IN ('queued','sent','dry_run')", c.id, now - a.cooldown_days * 86400000)) continue;
     const open = db.get("SELECT 1 x FROM carts WHERE customer_id=? AND status IN ('open','abandoned') AND updated_at>?", c.id, now - 7 * 86400000);
@@ -331,4 +331,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

@@ -101,3 +101,10 @@ function bindCards(root = document) {
     const link = e.target.closest('a[href^="/product/"]'); if (link && window.PA) PA.track('select_item', { product_id: link.getAttribute('href').split('/').pop() });
   });
 }
+
+// Send the buyer to the payment provider's own page with the signed order details.
+function payNow(pay) {
+  const f = document.createElement('form'); f.method = 'POST'; f.action = pay.action; f.style.display = 'none';
+  for (const [k, v] of Object.entries(pay.fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.append(i); }
+  document.body.append(f); f.submit();
+}

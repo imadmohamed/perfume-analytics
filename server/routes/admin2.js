@@ -192,7 +192,7 @@ r.get('/products', P('analytics.read'), h((req, res) => {
   const R = range(req), W = [R.from, R.to];
   const stat = (name) => Object.fromEntries(db.all('SELECT product_id p, COUNT(*) n FROM events WHERE name=? AND product_id IS NOT NULL AND ts BETWEEN ? AND ? GROUP BY product_id', name, ...W).map((x) => [x.p, x.n]));
   const views = stat('view_item'), atc = stat('add_to_cart'), wish = stat('add_to_wishlist');
-  const sold = Object.fromEntries(db.all("SELECT i.product_id p, SUM(i.qty) q, SUM(i.qty*i.price) r FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.created_at BETWEEN ? AND ? AND o.status<>'cancelled' GROUP BY i.product_id", ...W).map((x) => [x.p, x]));
+  const sold = Object.fromEntries(db.all("SELECT i.product_id p, SUM(i.qty) q, SUM(i.qty*i.price) r FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.created_at BETWEEN ? AND ? AND o.status NOT IN ('cancelled','awaiting_payment') GROUP BY i.product_id", ...W).map((x) => [x.p, x]));
   const waiting = Object.fromEntries(db.all('SELECT product_id p, COUNT(*) n FROM back_in_stock WHERE notified_at IS NULL GROUP BY product_id').map((x) => [x.p, x.n]));
   const rows = db.all('SELECT * FROM products ORDER BY name').map((p) => ({ id: p.id, name: p.name, family: p.family, category: p.category, price: p.price, stock: p.stock, active: !!p.active, views: views[p.id] || 0, add_to_cart: atc[p.id] || 0, wishlist: wish[p.id] || 0, units_sold: sold[p.id]?.q || 0, revenue: sold[p.id]?.r || 0, view_to_cart: pct(atc[p.id] || 0, views[p.id] || 0), waiting_back_in_stock: waiting[p.id] || 0 }));
   if (req.query.format === 'csv') return sendCsv(req, res, rows, ['id', 'name', 'family', 'category', 'price', 'stock', 'views', 'add_to_cart', 'wishlist', 'units_sold', 'revenue', 'view_to_cart', 'waiting_back_in_stock'], 'products');
@@ -263,12 +263,12 @@ const ORDER_STATUS = ['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'
 const smsOf = (pid) => db.all("SELECT id, kind, status, error, sent_at FROM outbox WHERE channel='sms' AND kind LIKE 'order_%' AND ref=? ORDER BY id", 'order:' + pid);
 function orderRow(o) {
   const a = o.ship_addr_enc ? JSON.parse(C.decrypt(o.ship_addr_enc) || '{}') : {};
-  return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method,
+  return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref,
     name: o.ship_name_enc ? C.decrypt(o.ship_name_enc) : '', phone: o.ship_phone_enc ? C.decrypt(o.ship_phone_enc) : '', address: [a.line1, a.city, a.country].filter(Boolean).join(', '),
     customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id) };
 }
 r.get('/orders', P('customers.read_pii'), h((req, res) => {
-  const st = ORDER_STATUS.includes(req.query.status) ? req.query.status : null;
+  const st = [...ORDER_STATUS, 'awaiting_payment'].includes(req.query.status) ? req.query.status : null;
   const counts = Object.fromEntries(db.all('SELECT status, COUNT(*) n FROM orders GROUP BY status').map((x) => [x.status, x.n]));
   res.json({ statuses: ORDER_STATUS, counts, rows: db.all('SELECT * FROM orders WHERE (? IS NULL OR status=?) ORDER BY id DESC LIMIT 200', st, st).map(orderRow) });
 }));
@@ -278,6 +278,7 @@ r.put('/orders/:pid/status', P('inventory.manage'), h(async (req, res) => {
     const o = db.get('SELECT * FROM orders WHERE public_id=?', req.params.pid); if (!o) return { code: 404, error: 'Order not found' };
     if (o.status === to) return { ok: true, same: true };
     if (o.status === 'cancelled') return { code: 409, error: 'A cancelled order cannot be reopened. Ask the customer to order again.' };
+    if (o.status === 'awaiting_payment' && to !== 'cancelled') return { code: 409, error: 'This card order is not paid yet. It becomes Confirmed by itself when PayHere reports the payment.' };
     db.run('UPDATE orders SET status=? WHERE id=?', to, o.id);
     if (to === 'cancelled') for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=?', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id); // goods go back on the shelf
     A.audit(req.admin, 'order_status', o.public_id, { from: o.status, to }); return { ok: true };

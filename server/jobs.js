@@ -13,6 +13,7 @@ async function tick({ force = false } = {}) {
   if (busy) return; busy = true;
   try {
     const now = Date.now();
+    mark('unpaid_orders', { cancelled: require('./services/payhere').expireUnpaid(now) });
     mark('abandonment', automation.markAbandonments());
     mark('cart_reminders', { queued: automation.queueCartReminders() });
     mark('outbox', { sent: await automation.processOutbox() });

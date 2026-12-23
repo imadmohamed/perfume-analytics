@@ -154,7 +154,7 @@ function endSession(req, res) {
 function stats(customerId) {
   const cid = customerId;
   const vis = db.get('SELECT COUNT(*) visitors, COALESCE(SUM(visit_count),0) visits, MIN(first_seen) first_visit, MAX(last_seen) last_visit, COALESCE(SUM(total_active_ms),0) active_ms, COALESCE(SUM(pageviews),0) pageviews FROM visitors WHERE customer_id=?', cid);
-  const ord = db.get("SELECT COUNT(*) orders, COALESCE(SUM(total),0) spent, MAX(created_at) last_order, MIN(created_at) first_order FROM orders WHERE customer_id=? AND status<>'cancelled'", cid);
+  const ord = db.get("SELECT COUNT(*) orders, COALESCE(SUM(total),0) spent, MAX(created_at) last_order, MIN(created_at) first_order FROM orders WHERE customer_id=? AND status NOT IN ('cancelled','awaiting_payment')", cid);
   return { ...vis, ...ord, aov: ord.orders ? ord.spent / ord.orders : 0 };
 }
 function profile(customerId, { mask = false } = {}) {
