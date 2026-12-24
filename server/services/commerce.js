@@ -30,7 +30,7 @@ const product = (p) => p && ({
   preorder: !!p.preorder, preorder_open: !!p.preorder && payhere.enabled(),
   id: p.id, sku: p.sku, name: p.name, brand: p.brand, category: p.category, gender: p.gender, family: p.family,
   notes: { top: parse(p.top_notes), heart: parse(p.heart_notes), base: parse(p.base_notes) },
-  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.preorder ? payhere.enabled() : p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
+  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, low: !p.preorder && p.stock > 0 && p.stock <= S.get('stock_alert').low_tag_at, in_stock: p.preorder ? payhere.enabled() : p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
 });
 
 // Sri Lanka delivery rules (LKR)

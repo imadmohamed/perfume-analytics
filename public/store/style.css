@@ -181,3 +181,4 @@ body:not(:has(>header.top)){padding-top:74px}@media(max-width:820px){body:not(:h
   body:has(.buybar) #pa-consent{left:12px;right:12px;bottom:94px}
 }
 @keyframes barup{from{transform:translateY(120%)}}@media(prefers-reduced-motion:reduce){.buybar{animation:none}}
+.tag.low{border-color:#C4035F;background:#FDEBF4;color:#A8024F;font-weight:600}

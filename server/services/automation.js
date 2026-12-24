@@ -28,6 +28,7 @@ const DEFAULT_TEMPLATES = {
   'order_cancelled.email': ['Your order {{order_id}} has been cancelled', 'Hi {{first_name}},\n\nYour order {{order_id}} has been cancelled. If you did not expect this, or if you already paid by card, reply to this email and we will help you.\n\n{{items}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
+  'stock_low.email': ['{{product_name}}: {{stock_line}}, restock pannunga', 'Vanakkam,\n\n{{product_name}} {{size}}: {{stock_line}}. Seekiram restock pannunga.\n\nPuthu stock vanthathum admin-la Products & Stock page-la number-a maathunga.\n\n{{product_url}}\n\n{{shop_name}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
   'back_in_stock.whatsapp': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
   'retention.email': ['We miss you, {{first_name}}', 'Hi {{first_name}},\n\nIt has been a while. Here are some fragrances picked for you:\n{{recommendations}}\n\nVisit us: {{shop_url}}'],
@@ -352,4 +353,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { checkMailbox, mailReady, feedbackUrl, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { deliver, checkMailbox, mailReady, feedbackUrl, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

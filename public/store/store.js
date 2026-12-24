@@ -85,7 +85,7 @@ function card(p) {
   const w = wished.has(p.id), id = esc(p.id);
   return `<article class="card" data-pid="${id}">
     <div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph ${picsOf(p).length > 1 ? 'multi' : ''}" ${picsOf(p).length > 1 ? 'data-slides' : ''}>${imgTags(p)}</div></a>
-      ${p.preorder ? '<span class="soldout">Pre-order</span>' : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
+      ${p.preorder ? '<span class="soldout">Pre-order</span>' : p.low ? `<span class="soldout">Only ${p.stock} left</span>` : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
       <button class="heart ${w ? 'on' : ''}" data-act="wish" data-pa-id="wish-${id}" aria-label="Wishlist" aria-pressed="${w}">${w ? '♥' : '♡'}</button>
       ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">${p.preorder ? 'Pre-order' : 'Add to bag'}</button>` : `<a class="quick" href="/product/${id}">${p.preorder ? 'Opens soon' : 'Notify me'}</a>`}</div>
     <div class="cap"><a href="/product/${id}">${esc(p.name)}</a><span class="price">${money(p.price, p.currency)}</span></div>

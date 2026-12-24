@@ -82,6 +82,17 @@ PAGES.products = { title: 'Products & Stock', render: dated(async (el, _a, r, re
     <div class="toolbar"><span class="muted">Product interest from views, wishlist and cart events in the selected period; stock is the live inventory used by the store.</span><span class="sp"></span>${can ? '<button class="btn primary" id="padd">+ Add product</button>' : ''}${csvLink('/products', r)}</div>
     ${table([{ k: 'name', label: 'Product' }, { k: 'family', label: 'Family' }, { label: 'Shop', html: (p) => (p.active ? pill('visible', 'g') : pill('hidden')) + (p.preorder ? ' ' + pill('pre-order', 'y') : '') }, { k: 'price', label: 'Price', r: 1, f: fmt.money }, { k: 'stock', label: 'Stock', r: 1 }, { k: 'views', label: 'Views', r: 1 }, { k: 'wishlist', label: 'Wishlist', r: 1 }, { k: 'add_to_cart', label: 'Add to cart', r: 1 }, { k: 'view_to_cart', label: 'View→cart %', r: 1 }, { k: 'units_sold', label: 'Sold', r: 1 }, { k: 'revenue', label: 'Revenue', r: 1, f: fmt.money }, { k: 'waiting_back_in_stock', label: 'Waiting for restock', r: 1 }, { label: '', html: (p) => (can ? `<button class="btn sm" data-edit="${esc(p.id)}">Edit</button>` : '') }], rows)}
     <p class="muted">Raising stock from 0 queues back-in-stock notifications to customers who asked to be told. Products you hide stay in the data but disappear from the shop.</p>`;
+  if (allowed('settings.manage')) {
+    const a = await api('/stock-alert'), box = document.createElement('div'); box.className = 'card'; box.style.marginTop = '14px';
+    box.innerHTML = `<h3 style="margin-top:0">Low stock</h3>${a.mail_ready ? '' : '<div class="note err">The mailbox is not connected, so no email can go out yet.</div>'}
+      <div class="form-grid"><label>Show "Low stock" in the shop at<input id="sl" type="number" min="0" max="50" value="${a.low_tag_at}"></label><label>Send the email when stock is<input id="sa" type="number" min="0" max="50" value="${a.alert_at}"></label></div>
+      <label style="display:block;margin-top:10px">Send the email to (one address per line)<textarea id="se" rows="4" style="width:100%">${esc(a.emails.join('\n'))}</textarea></label>
+      <p><button class="btn primary" id="ssave">Save</button> <span id="ssm"></span></p>
+      <p class="muted">Each person gets one email when a perfume falls to that number, and another only after you restock and it falls again. The words are in Marketing, template "stock_low".</p>
+      ${a.recent.length ? table([{ label: 'When', html: (m) => fmt.dt(m.ts) }, { k: 'product', label: 'Perfume' }, { k: 'stock', label: 'Stock', r: 1 }, { k: 'email', label: 'To' }, { label: 'Email', html: (m) => pill(m.status, m.status === 'sent' ? 'g' : '') + (m.error && m.status !== 'sent' ? ` <span class="err">${esc(m.error)}</span>` : '') }], a.recent) : '<p class="muted">No stock email sent yet.</p>'}`;
+    el.append(box);
+    $('#ssave').onclick = async () => { try { await api('/settings/stock_alert', { method: 'PUT', body: { low_tag_at: +$('#sl').value, alert_at: +$('#sa').value, emails: $('#se').value.split(/[\s,;]+/).filter(Boolean) } }); $('#ssm').innerHTML = '<span class="ok">Saved</span>'; } catch (e) { $('#ssm').innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+  }
   const add = $('#padd'); if (add) add.onclick = () => productForm(null, rerun);
   $$('[data-edit]').forEach((b) => (b.onclick = () => productForm(b.dataset.edit, rerun)));
 }) };

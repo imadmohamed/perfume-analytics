@@ -46,6 +46,7 @@ const DEFAULTS = {
     send_window: { start: 9, end: 21 },
     recommendations_count: 3,
   },
+  stock_alert: { alert_at: 1, low_tag_at: 3, emails: [] }, // who is told when a perfume is almost gone; the addresses are typed in the admin
   retention: {
     events_days: 395,
     sessions_days: 395,

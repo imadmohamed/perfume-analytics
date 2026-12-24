@@ -15,6 +15,7 @@ async function tick({ force = false } = {}) {
     const now = Date.now();
     mark('feedback_pictures', { removed: require('./services/reviews').cleanPhotos(now) });
     mark('unpaid_orders', { cancelled: require('./services/payhere').expireUnpaid(now) });
+    const stock = require('./services/stockAlert'); mark('stock_alerts', { queued: stock.check(), sent: await stock.send() });
     mark('abandonment', automation.markAbandonments());
     mark('cart_reminders', { queued: automation.queueCartReminders() });
     mark('outbox', { sent: await automation.processOutbox() });
