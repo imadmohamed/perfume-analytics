@@ -2,7 +2,7 @@
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
 h1,h2,h3{margin:0;font-weight:650}h2{font-size:16px;margin-bottom:10px}h3{font-size:14px;margin-bottom:8px}.muted{color:var(--muted)}small{color:var(--muted)}
 #app{display:flex;min-height:100vh}aside{width:230px;background:var(--side);color:#cfd6e4;flex:none;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column}
-.brand{padding:20px 18px 14px}.brand img{display:block;width:100%;max-width:190px;height:auto;background:#fff;border-radius:6px;padding:8px 10px}.brand small{display:block;font:11px system-ui;letter-spacing:.08em;color:#9fc4cf;margin-top:9px;text-transform:uppercase}
+.brand{padding:20px 18px 14px}.brand img{display:block;width:100%;max-width:190px;height:auto}.brand small{display:block;font:11px system-ui;letter-spacing:.08em;color:#9fc4cf;margin-top:9px;text-transform:uppercase}
 nav{flex:1;padding:0 8px}nav .grp{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#7d8aa3;padding:14px 10px 4px}
 nav a{display:block;padding:8px 10px;border-radius:6px;color:#cfd6e4;text-decoration:none;cursor:pointer}nav a:hover{background:#263247}nav a.on{background:#33445f;color:#fff}
 .who{padding:14px;border-top:1px solid #2c3850;font-size:12px;color:#98a4bb}.who button{margin-top:8px}

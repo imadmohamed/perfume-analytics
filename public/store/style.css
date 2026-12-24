@@ -85,7 +85,7 @@ header.top .burger{background:none;border:0;padding:0;cursor:pointer;color:var(-
 /* Ceylon Dusk brand: blue #03A0CD, pink #EB0474, teal #1C5F6D */
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 header.top .in{border-bottom:2px solid transparent;border-image:linear-gradient(90deg,var(--blue),var(--pink)) 1}
-header.top .logo{display:flex;align-items:center}header.top .logo img{height:40px;width:auto;display:block}
+header.top .logo{display:flex;align-items:center}header.top .logo img{height:34px;width:auto;display:block}
 header.top nav a:hover,header.top nav a.on{border-color:var(--blue)}
 header.top svg{stroke:var(--teal)}.bagcount{background:var(--pink)}
 .side .opts a.on{color:var(--pink)}.side .opts a:hover{color:var(--teal)}.sort .menu{border-color:var(--teal)}.sort .menu a.on{color:var(--pink)}
@@ -102,7 +102,7 @@ input.t:focus,select.t:focus,textarea.t:focus{border-color:var(--blue)}.chk inpu
 footer{border-top:2px solid transparent;border-image:linear-gradient(90deg,var(--blue),var(--pink)) 1;align-items:center}footer a{color:var(--teal)}
 footer .flogo{display:flex;align-items:center;gap:14px}footer .flogo img{height:34px;width:auto}footer .tagline{color:var(--teal);letter-spacing:.06em;text-transform:none;font:400 13px Georgia,serif;font-style:italic}
 h1{color:var(--teal)}table.cart th{color:var(--blue)}
-@media(max-width:820px){header.top .logo img{height:28px}}
+@media(max-width:820px){header.top .logo img{height:22px}}@media(max-width:360px){header.top .logo img{height:18px}}
 
 /* intro text: brand colour runs through the letters and switches off again */
 .glow .gw{display:inline-block;white-space:nowrap}

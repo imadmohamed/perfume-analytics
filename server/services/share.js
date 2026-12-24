@@ -10,6 +10,7 @@ const commerce = require('./commerce');
 const { origin } = require('./automation');
 
 const PUB = path.join(__dirname, '..', '..', 'public');
+const SHOP_CARD = path.join(PUB, 'brand', 'link-card.png'); // a new file name makes the apps fetch the new picture
 const DIR = path.join(cfg.DATA_DIR, 'share');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const find = (id) => { const p = db.get('SELECT * FROM products WHERE id=? AND active=1', String(id)); return p ? commerce.product(p) : null; };
@@ -30,10 +31,10 @@ const versionOf = (s) => crypto.createHash('sha256').update(s).digest('hex').sli
 function imageFor(p) {
   const u = p.image;
   if (/^https:/.test(u) && !localFile(u)) return u; // hosted elsewhere: the app fetches it directly
-  return `${origin()}/share/${localFile(u) ? encodeURIComponent(p.id) : '_shop'}.jpg?v=${versionOf(localFile(u) ? u : 'shop')}`;
+  return `${origin()}/share/${localFile(u) ? encodeURIComponent(p.id) : '_shop'}.jpg?v=${versionOf(localFile(u) ? u : 'link-card')}`;
 }
 async function jpeg(id) { // -> path of the JPEG
-  const p = id === '_shop' ? null : find(id); const src = (p && localFile(p.image)) || path.join(PUB, 'brand', 'logo-full.png');
+  const p = id === '_shop' ? null : find(id); const src = (p && localFile(p.image)) || SHOP_CARD;
   const out = path.join(DIR, versionOf(src + fs.statSync(src).mtimeMs) + '.jpg');
   if (!fs.existsSync(out)) {
     fs.mkdirSync(DIR, { recursive: true });
@@ -58,5 +59,5 @@ function productPage(id) {
   return withTags(page('product.html'), { title: p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.name} by ${p.brand}`, type: 'product', price: p.price, currency: p.currency, image: imageFor(p), url: `${origin()}/product/${encodeURIComponent(p.id)}`,
     desc: [price, `${p.size_ml} ml`, p.in_stock ? '' : 'Sold out'].filter(Boolean).join(' · ') + (about ? `. ${about.length > 140 ? about.slice(0, 139).trimEnd() + '…' : about}` : '') });
 }
-const homePage = () => withTags(page('index.html'), { title: 'Perfumes', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('shop')}`, desc: 'Where Arabian scents meet Sri Lankan cinnamon. Perfumes delivered across Sri Lanka.' });
+const homePage = () => withTags(page('index.html'), { title: 'Perfumes', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, desc: 'Where Arabian scents meet Sri Lankan cinnamon. Perfumes delivered across Sri Lanka.' });
 module.exports = { productPage, homePage, jpeg };
