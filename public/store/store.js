@@ -33,7 +33,15 @@ function layout(active) {
       <a href="/account" aria-label="Account" data-pa-id="nav-account">${ICON.user}</a><a class="hide-m" href="/wishlist" aria-label="Wishlist" data-pa-id="nav-wishlist">${ICON.heart}</a>
       <a href="/cart" aria-label="Bag" data-pa-id="nav-bag">${ICON.bag}<span class="bagcount" id="bagcount" data-n="0">0</span></a></div>
     <form class="search" action="/" method="get" role="search"><input name="q" placeholder="Search perfumes, notes" aria-label="Search" required autocomplete="off"><input type="hidden" name="s" value="1"><button class="btn" type="submit">Search</button></form></div></header>`);
-  document.body.insertAdjacentHTML('beforeend', `<footer><span class="flogo"><span>© Ceylon Dusk</span><span class="tagline">Where Arabian scents meet Sri Lankan cinnamon</span></span><span><a onclick="PA.openPreferences()" role="button" tabindex="0" data-pa-id="privacy-settings">Privacy settings</a> &nbsp;·&nbsp; <a href="/account#privacy">Your data</a></span></footer>`);
+  const li = (href, text, id) => `<li><a href="${href}" data-pa-id="foot-${id}">${text}</a></li>`;
+  document.body.insertAdjacentHTML('beforeend', `<footer class="site"><ul class="facts"><li><b>Cash on delivery</b><span>Pay when your order arrives</span></li><li><b>Free delivery over LKR 40,000</b><span>LKR 500 for smaller orders</span></li><li><b>Order updates by email</b><span>From packed to delivered</span></li></ul>
+    <div class="cols"><div class="brand"><a href="/" aria-label="Ceylon Dusk home"><img src="/brand/logo-white.svg" alt="Ceylon Dusk" width="245" height="28" loading="lazy"></a><p>Where Arabian scents meet Sri Lankan cinnamon</p></div>
+    <nav aria-label="Shop links"><h2>Shop</h2><ul>${li('/', 'All perfumes', 'shop')}${li('/preorder', 'Pre-order', 'preorder')}${li('/wishlist', 'Wishlist', 'wishlist')}</ul></nav>
+    <nav aria-label="Help links"><h2>Help</h2><ul>${li('/account', 'Your account', 'account')}${li('/account#privacy', 'Your data', 'data')}<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li></ul></nav>
+    <nav aria-label="Perfume guides"><h2>Guides</h2><ul>${li('/blog/check-perfume-original-or-fake', 'Is this perfume original?', 'g1')}${li('/blog/edt-edp-parfum-difference', 'EDT, EDP or Parfum?', 'g2')}${li('/blog', 'All guides', 'blog')}</ul></nav>
+    <div class="ask"><h2>Questions?</h2><p>Write to us before or after you buy.</p><a class="mail" href="mailto:orders@ceylondusk.lk" data-pa-id="foot-email">orders@ceylondusk.lk</a></div></div>
+    <div class="legal"><span>© ${new Date().getFullYear()} Ceylon Dusk</span><span>Sri Lanka · Prices in LKR</span></div></footer>`);
+  $('#fpriv').onclick = () => window.PA && PA.openPreferences();
   const sf = $('header.top form.search'), sb = $('#searchbtn');
   sb.onclick = () => { const o = sf.classList.toggle('open'); sb.setAttribute('aria-expanded', o); if (o) sf.q.focus(); };
   $('#burger').onclick = () => { const o = $('#mainnav').classList.toggle('open'); $('#burger').setAttribute('aria-expanded', o); };
