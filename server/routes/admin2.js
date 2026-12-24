@@ -211,9 +211,9 @@ function productFields(b, cur = {}) {
   for (const k of ['top_notes', 'heart_notes', 'base_notes']) f[k] = b[k] === undefined ? cur[k] : JSON.stringify(list(b[k]));
   if (b.images !== undefined || b.image_url !== undefined) {
     const raw = b.images !== undefined ? (Array.isArray(b.images) ? b.images : String(b.images).split(/\r?\n/)) : [b.image_url];
-    const imgs = raw.map((x) => String(x).trim()).filter(Boolean);
+    const imgs = raw.map((x) => require('../services/commerce').ownPath(String(x).trim())).filter(Boolean);
     if (imgs.length > 8) bad('You can add up to 8 pictures');
-    for (const u of imgs) if (!/^https:\/\/[^\s"'<>]{4,500}$/.test(u) && !/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(u)) bad('Each picture must be an uploaded file or a link starting with https://');
+    for (const u of imgs) if (!/^https:\/\/[^\s"'<>]{4,500}$/.test(u) && !/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(u) && !/^\/brand\/products\/[a-z0-9-]{1,80}\.(jpg|png|webp)$/.test(u)) bad('Each picture must be an uploaded file or a link starting with https://');
     f.images = JSON.stringify(imgs); f.image_url = imgs[0] || null;
   } else { f.images = cur.images || null; f.image_url = cur.image_url || null; }
   f.active = b.active === undefined ? (cur.active ?? 1) : (b.active ? 1 : 0);

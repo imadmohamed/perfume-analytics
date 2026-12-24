@@ -90,6 +90,20 @@ function localiseToSriLanka() {
   db.run("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('lk_localised','1',?)", Date.now());
 }
 
+// Pictures on our own server are kept as a path (/uploads/..., /brand/...), never as a full link:
+// a full link stops working the day the shop's address changes.
+function ownPath(u) {
+  try {
+    const x = new URL(u), own = [cfg.STORE_ORIGIN, process.env.RENDER_EXTERNAL_URL].filter(Boolean).map((o) => new URL(o).host);
+    return (own.includes(x.host) || own.includes(x.host.replace(/^www\./, ''))) && /^\/(uploads|brand)\//.test(x.pathname) ? x.pathname : u;
+  } catch { return u; }
+}
+function fixPictureLinks() {
+  for (const p of db.all("SELECT id, image_url, images FROM products WHERE images LIKE '%http%' OR image_url LIKE 'http%'")) {
+    const imgs = p.images ? JSON.stringify(parse(p.images).map(ownPath)) : p.images, first = p.image_url ? ownPath(p.image_url) : p.image_url;
+    if (imgs !== p.images || first !== p.image_url) db.run('UPDATE products SET images=?, image_url=? WHERE id=?', imgs, first, p.id);
+  }
+}
 function seedProducts() {
   // demo products are added once per database. If the owner later deletes them all, they must not come back on restart.
   const seeded = () => db.run("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('demo_products_seeded','1',?)", Date.now());
@@ -139,4 +153,4 @@ function bottleSvg(p) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 375"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f1f1"/><stop offset="1" stop-color="#d6d6d6"/></linearGradient><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="hsl(${h},35%,92%)" stop-opacity=".95"/><stop offset=".55" stop-color="hsl(${h},45%,84%)" stop-opacity=".9"/><stop offset="1" stop-color="hsl(${h},50%,70%)" stop-opacity=".95"/></linearGradient><radialGradient id="cap" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#2f8798"/><stop offset="1" stop-color="#0a3540"/></radialGradient><filter id="bl"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="300" height="375" fill="url(#bg)"/><ellipse cx="176" cy="318" rx="74" ry="11" fill="#000" opacity=".22" filter="url(#bl)"/><rect x="92" y="150" width="116" height="164" rx="5" fill="url(#gl)" stroke="#fff" stroke-opacity=".75"/><rect x="100" y="260" width="100" height="46" fill="hsl(${h},55%,60%)" opacity=".28"/><rect x="112" y="190" width="76" height="66" fill="#fff" fill-opacity=".92"/><text x="150" y="206" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="6.5" letter-spacing="1.6" fill="#555">${x(String(p?.brand || 'MAISON OUD').toUpperCase())}</text>${label}<rect x="136" y="138" width="28" height="14" fill="#cfd9dc"/><rect x="136" y="144" width="28" height="4" fill="#EB0474"/><path d="M122 138v-24a28 28 0 0 1 56 0v24z" fill="url(#cap)"/></svg>`;
 }
 
-module.exports = { galleryOf, BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };
+module.exports = { ownPath, fixPictureLinks, galleryOf, BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };
