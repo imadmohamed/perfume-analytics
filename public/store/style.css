@@ -149,11 +149,11 @@ html.settling .posts-sec{display:none}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* perfume notes: one picture row per layer, swipe sideways */
-.nrows{display:grid;gap:26px;margin:30px 0 26px;min-width:0}.two>*{min-width:0}
+.nrows{display:grid;gap:20px;margin:24px 0 22px;min-width:0}.two>*{min-width:0}
 .nrow{position:relative;border:1px solid var(--line);border-radius:14px;background:#fff;min-width:0}
-.nrow h3{position:absolute;top:-10px;left:16px;margin:0;padding:0 10px;background:linear-gradient(var(--bg) 50%,#fff 50%);font:600 13px/20px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--teal);z-index:2}
+.nrow h3{position:absolute;top:-10px;left:16px;margin:0;padding:0 10px;background:linear-gradient(var(--bg) 50%,#fff 50%);font:600 12px/20px var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--teal);z-index:2}
 .nscroll{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;border-radius:13px;-webkit-overflow-scrolling:touch}.nscroll::-webkit-scrollbar{display:none}
-.nt{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:18px 22px 14px 14px;scroll-snap-align:start;font:16px/1.3 var(--sans);white-space:nowrap}.nt+.nt{border-left:1px solid var(--line)}.nt img{width:72px;height:72px;display:block}
+.nt{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:12px 18px 8px 14px;scroll-snap-align:start;font:16px/1.3 var(--sans);white-space:nowrap}.nt+.nt{border-left:1px solid var(--line)}.nt img{width:44px;height:44px;display:block}
 .nrow::after,.nrow::before{content:'';position:absolute;top:1px;bottom:1px;width:44px;pointer-events:none;opacity:0;transition:opacity .2s;z-index:1}
 .nrow::after{right:0;border-radius:0 13px 13px 0;background:linear-gradient(90deg,rgba(255,255,255,0),#fff)}.nrow::before{left:0;border-radius:13px 0 0 13px;background:linear-gradient(270deg,rgba(255,255,255,0),#fff)}
 .nrow.more::after,.nrow.back::before{opacity:1}
