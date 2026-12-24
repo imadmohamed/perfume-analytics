@@ -11,10 +11,10 @@ const people = (list) => [...new Set((Array.isArray(list) ? list : []).map((e) =
 
 function compose(p, stock) {
   const { template, render, origin } = auto(), t = template('stock_low', 'email');
-  const v = { product_name: `${p.brand ? p.brand + ' ' : ''}${p.name}`, size: p.size_ml ? `${p.size_ml} ml` : '', stock: Math.max(0, stock), stock_line: stock > 0 ? `ippo stock ${stock} thaan iruku` : 'stock mudinjiduchu (0)', product_url: `${origin()}/product/${p.id}`, shop_name: 'Ceylon Dusk' };
+  const v = { product_name: `${p.brand ? p.brand + ' ' : ''}${p.name}`, size: p.size_ml ? `${p.size_ml} ml` : '', stock: Math.max(0, stock), stock_line: stock > 0 ? `only ${stock} left in stock` : 'sold out, 0 left', product_url: `${origin()}/product/${p.id}`, shop_name: 'Ceylon Dusk' };
   const subject = render(t.subject, v), text = render(t.body, v), shop = origin(), F = 'font-family:Helvetica,Arial,sans-serif';
   const pic = `${shop}/share/${encodeURIComponent(p.id)}.jpg`;
-  const html = `<!doctype html><html lang="ta-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#EAF1F3"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#EAF1F3"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#FFFFFF">
 <tr><td align="center" bgcolor="#1B3744" style="padding:26px 20px"><img src="${shop}/brand/mail-logo.png" width="240" alt="CEYLON DUSK" style="display:block;width:240px;max-width:100%;height:auto;border:0;color:#FFFFFF;${F};font-size:22px;letter-spacing:5px"></td></tr>

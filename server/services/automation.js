@@ -28,7 +28,7 @@ const DEFAULT_TEMPLATES = {
   'order_cancelled.email': ['Your order {{order_id}} has been cancelled', 'Hi {{first_name}},\n\nYour order {{order_id}} has been cancelled. If you did not expect this, or if you already paid by card, reply to this email and we will help you.\n\n{{items}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
-  'stock_low.email': ['{{product_name}}: {{stock_line}}, restock pannunga', 'Vanakkam,\n\n{{product_name}} {{size}}: {{stock_line}}. Seekiram restock pannunga.\n\nPuthu stock vanthathum admin-la Products & Stock page-la number-a maathunga.\n\n{{product_url}}\n\n{{shop_name}}'],
+  'stock_low.email': ['Boss, {{product_name}}: {{stock_line}}. Please restock', 'Hi Boss,\n\n{{product_name}} {{size}}: {{stock_line}}. Please restock it soon, Boss, so we do not lose any sales.\n\nWhen the new stock arrives, please update the number in the admin, on the Products & Stock page.\n\n{{product_url}}\n\nThank you, Boss.\n{{shop_name}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
   'back_in_stock.whatsapp': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
   'retention.email': ['We miss you, {{first_name}}', 'Hi {{first_name}},\n\nIt has been a while. Here are some fragrances picked for you:\n{{recommendations}}\n\nVisit us: {{shop_url}}'],
@@ -37,6 +37,7 @@ const DEFAULT_TEMPLATES = {
 };
 // earlier default texts: replaced on start only if the owner never edited them
 const OLD_DEFAULTS = {
+  'stock_low.email': 'Vanakkam,\n\n{{product_name}} {{size}}: {{stock_line}}. Seekiram restock pannunga.\n\nPuthu stock vanthathum admin-la Products & Stock page-la number-a maathunga.\n\n{{product_url}}\n\n{{shop_name}}',
   'order_confirmation.sms': '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. Quote the order number if you contact us.',
   'order_packed.sms': '{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon.',
   'order_shipped.sms': '{{shop_name}}: Your order {{order_id}} has been shipped and is on its way.{{cod_note}}',
@@ -44,7 +45,7 @@ const OLD_DEFAULTS = {
   'order_cancelled.sms': '{{shop_name}}: Your order {{order_id}} has been cancelled. If you did not expect this, please contact us.',
 };
 function seedTemplates() {
-  for (const [k, was] of Object.entries(OLD_DEFAULTS)) db.run('UPDATE message_templates SET body=?, updated_at=? WHERE key=? AND body=?', DEFAULT_TEMPLATES[k][1], Date.now(), k, was);
+  for (const [k, was] of Object.entries(OLD_DEFAULTS)) db.run('UPDATE message_templates SET subject=?, body=?, updated_at=? WHERE key=? AND body=?', ...DEFAULT_TEMPLATES[k], Date.now(), k, was);
   for (const [k, [subject, body]] of Object.entries(DEFAULT_TEMPLATES)) {
     db.run('INSERT OR IGNORE INTO message_templates(key,channel,subject,body,updated_at) VALUES(?,?,?,?,?)', k, k.split('.')[1], subject, body, Date.now());
   }

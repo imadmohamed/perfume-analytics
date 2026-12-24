@@ -19,9 +19,9 @@ test('the owners get one email each when a perfume falls to 1, and again only af
   assert.equal((await c.post('/api/store/checkout/complete', { name: 'N P', email: 'buyer@example.com', phone: '0771234567', address: { line1: '1 Rd', city: 'Colombo' }, payment_method: 'cod', consents: {} })).status, 200);
   await new Promise((r) => setTimeout(r, 50)); sent.length = 0;
   await run(); assert.deepEqual(sent.map((m) => m.to).sort(), ['a@example.com', 'b@example.com', 'c@example.com']);
-  assert.match(sent[0].subject, /stock 1 thaan iruku, restock pannunga/); assert.match(sent[0].html, /Citrus Medina/); assert.doesNotMatch(sent[0].html + sent[0].text, /\{\{|\/admin|undefined/);
+  assert.match(sent[0].subject, /^Boss, .*only 1 left in stock\. Please restock$/); assert.match(sent[0].html, /Citrus Medina/); assert.match(sent[0].text, /^Hi Boss,/); assert.doesNotMatch(sent[0].html + sent[0].text, /\{\{|\/admin|undefined/);
   await run(); stock(0); await run(); assert.equal(sent.length, 3);
-  stock(5); await run(); stock(0); down = true; await run(); assert.equal(sent.length, 3); down = false; await run(); assert.equal(sent.length, 6); assert.match(sent[5].subject, /mudinjiduchu/);
+  stock(5); await run(); stock(0); down = true; await run(); assert.equal(sent.length, 3); down = false; await run(); assert.equal(sent.length, 6); assert.match(sent[5].subject, /^Boss, .*sold out/);
   assert.equal((await owner.get('/api/admin/stock-alert')).json.recent.length, 6);
 });
 test('pre-order and hidden perfumes never ring', async () => {
