@@ -46,6 +46,7 @@ const DEFAULTS = {
     send_window: { start: 9, end: 21 },
     recommendations_count: 3,
   },
+  customer_sms: { enabled: false }, // paid text messages to customers; the owner switched them off, emails do the job
   order_alert: { emails: [] }, // who gets an email for every new order; typed in the admin
   stock_alert: { alert_at: 1, low_tag_at: 3, emails: [] }, // who is told when a perfume is almost gone; the addresses are typed in the admin
   retention: {

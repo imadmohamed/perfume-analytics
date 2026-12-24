@@ -9,7 +9,7 @@ This page says what we store about you, why, and how you can see it or delete it
 
 We store your name, email, phone number, delivery address and what you bought. We need this to deliver your order and to answer you about it. Your name, email, phone number and address are stored encrypted.
 
-Order emails go out through our own mailbox. Order text messages are sent by Notify.lk, which receives your phone number and the message.
+Order emails go out through our own mailbox. We give your phone number and address to the courier for the delivery.
 
 ## When you look around
 

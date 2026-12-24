@@ -12,7 +12,7 @@ const back = new URLSearchParams(location.search).get('pay'); let tries = 0;
       if (o.status === 'awaiting_payment' && back === 'return' && !bad && tries++ < 20) { // the bank's answer can take some seconds
         $('#view').innerHTML = '<div class="panel"><h1>Checking your payment…</h1><p>Please keep this page open.</p></div>'; return setTimeout(show, 3000);
       }
-      $('#view').innerHTML = `<div class="panel"><h1>${o.status === 'cancelled' ? 'This order was cancelled' : 'Payment not completed'}</h1><p>${o.status === 'cancelled' ? 'No payment arrived in time, so the items went back into the shop.' : `Order <b data-pa-mask>${esc(o.order_id)}</b> is not confirmed yet. We hold your items for one hour. If you have already paid, do not pay again: we will send you an SMS as soon as the bank confirms.`}</p>${o.pay ? `<button class="btn gold" id="again">Pay ${money(o.total, o.currency)} by card</button> ` : ''}<a class="btn" href="/">Back to shop</a></div>`;
+      $('#view').innerHTML = `<div class="panel"><h1>${o.status === 'cancelled' ? 'This order was cancelled' : 'Payment not completed'}</h1><p>${o.status === 'cancelled' ? 'No payment arrived in time, so the items went back into the shop.' : `Order <b data-pa-mask>${esc(o.order_id)}</b> is not confirmed yet. We hold your items for one hour. If you have already paid, do not pay again: we will email you as soon as the bank confirms.`}</p>${o.pay ? `<button class="btn gold" id="again">Pay ${money(o.total, o.currency)} by card</button> ` : ''}<a class="btn" href="/">Back to shop</a></div>`;
       const b = $('#again'); if (b) b.onclick = () => { b.disabled = true; payNow(o.pay); };
       return;
     }

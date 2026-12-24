@@ -12,7 +12,7 @@ layout();
     ${me ? `<p class="muted sans" style="font-size:14px">Signed in as <span data-pa-mask>${esc(me.email)}</span></p>` : ''}
     <label class="f" for="name">Full name</label><input class="t" id="name" name="name" autocomplete="name" required value="${esc(me?.name || '')}">
     ${me ? '' : `<label class="f" for="email">Email</label><input class="t" id="email" name="email" type="email" autocomplete="email" required>`}
-    <label class="f" for="phone">Mobile number <span class="muted">(we send your order confirmation here by SMS)</span></label><input class="t" id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="077 123 4567" value="${esc(me?.phone || '')}">
+    <label class="f" for="phone">Mobile number <span class="muted">(the courier calls this number)</span></label><input class="t" id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="077 123 4567" value="${esc(me?.phone || '')}">
     <label class="f" for="line1">Address</label><input class="t" id="line1" name="line1" autocomplete="address-line1" required>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="f" for="city">City</label><input class="t" id="city" autocomplete="address-level2" placeholder="Colombo" required></div><div><label class="f" for="country">Country</label><input class="t" id="country" autocomplete="country-name" value="Sri Lanka"></div></div>
     <h3 style="margin-top:22px">Payment</h3>
@@ -21,7 +21,6 @@ layout();
     <h3 style="margin-top:22px">Stay in touch <span class="muted" style="font-size:14px">(optional)</span></h3>
     <p class="muted sans" style="font-size:13px">Order updates are always sent. Marketing only if you tick a box. Withdraw any time.</p>
     <label class="chk"><input type="checkbox" id="c-email"> Email me offers, new arrivals and bag reminders</label>
-    <label class="chk"><input type="checkbox" id="c-sms"> SMS me offers and reminders</label>
     <label class="chk"><input type="checkbox" id="c-wa"> WhatsApp me offers and reminders</label>
     <label class="chk"><input type="checkbox" id="c-ads"> Allow my hashed details to be used to show me relevant ads</label>
     <div class="err" id="err" role="alert"></div><button class="btn gold" style="width:100%;margin-top:10px" id="pay" ${c.preorder && !s.card_enabled ? 'disabled' : ''}>${c.preorder ? 'Pay by card' : 'Place order'} · ${money(c.total, c.currency)}</button></form>
@@ -30,7 +29,7 @@ layout();
   $('#f').onsubmit = async (e) => {
     e.preventDefault(); $('#err').textContent = ''; $('#pay').disabled = true;
     try {
-      const r = await api('/checkout/complete', { method: 'POST', body: { name: $('#name').value, email: $('#email')?.value, phone: $('#phone').value, address: { line1: $('#line1').value, city: $('#city').value, country: $('#country').value }, payment_method: $('input[name=pm]:checked').value, consents: { email: $('#c-email').checked, sms: $('#c-sms').checked, whatsapp: $('#c-wa').checked, ads: $('#c-ads').checked } } });
+      const r = await api('/checkout/complete', { method: 'POST', body: { name: $('#name').value, email: $('#email')?.value, phone: $('#phone').value, address: { line1: $('#line1').value, city: $('#city').value, country: $('#country').value }, payment_method: $('input[name=pm]:checked').value, consents: { email: $('#c-email').checked, whatsapp: $('#c-wa').checked, ads: $('#c-ads').checked } } });
       if (r.pay) return payNow(r.pay);
       location.href = `/order/${r.order_id}?t=${encodeURIComponent(r.token)}`;
     } catch (er) { $('#err').textContent = er.message; $('#pay').disabled = false; }

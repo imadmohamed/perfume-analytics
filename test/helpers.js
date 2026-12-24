@@ -9,6 +9,7 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 let server, base;
 const getBase = () => base;
 async function start() {
+  require('../server/services/settings').set('customer_sms', { enabled: true }); // off by default; the SMS tests need it on
   const { store } = createApps();
   await new Promise((r) => (server = store.listen(0, r)));
   base = `http://127.0.0.1:${server.address().port}`;

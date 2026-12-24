@@ -287,7 +287,7 @@ const sendNow = () => Promise.race([automation.processOutbox(30), new Promise((o
 r.get('/orders', P('customers.read_pii'), h((req, res) => {
   const st = [...ORDER_STATUS, 'awaiting_payment'].includes(req.query.status) ? req.query.status : null;
   const counts = Object.fromEntries(db.all('SELECT status, COUNT(*) n FROM orders GROUP BY status').map((x) => [x.status, x.n]));
-  res.json({ statuses: ORDER_STATUS, counts, rows: db.all('SELECT * FROM orders WHERE (? IS NULL OR status=?) ORDER BY id DESC LIMIT 200', st, st).map(orderRow) });
+  res.json({ statuses: ORDER_STATUS, counts, sms_off: !S.get('customer_sms').enabled, rows: db.all('SELECT * FROM orders WHERE (? IS NULL OR status=?) ORDER BY id DESC LIMIT 200', st, st).map(orderRow) });
 }));
 r.put('/orders/:pid/status', P('inventory.manage'), h(async (req, res) => {
   const to = String(req.body?.status || ''); if (!ORDER_STATUS.includes(to)) return res.status(400).json({ error: 'Unknown status' });
@@ -350,7 +350,7 @@ r.put('/reviews/:id', P('inventory.manage'), h((req, res) => {
   if (!db.run('UPDATE reviews SET status=?, decided_at=?, decided_by=? WHERE id=?', to, Date.now(), req.admin.email, +req.params.id).changes) return res.status(404).json({ error: 'Feedback not found' });
   A.audit(req.admin, 'review_' + to, String(+req.params.id)); res.json({ ok: true });
 }));
-r.get('/sms/account', P('inventory.manage'), h(async (req, res) => { let a; try { a = await automation.smsAccount(); } catch (e) { a = { error: 'Could not reach the SMS provider' }; } res.json(a || {}); }));
+r.get('/sms/account', P('inventory.manage'), h(async (req, res) => { let a; if (!S.get('customer_sms').enabled) return res.json({ off: true }); try { a = await automation.smsAccount(); } catch (e) { a = { error: 'Could not reach the SMS provider' }; } res.json(a || {}); }));
 
 r.post('/system/run-jobs', P('settings.manage'), h(async (req, res) => { await require('../jobs').tick({ force: true }); A.audit(req.admin, 'run_jobs'); res.json({ ok: true, jobs: db.all('SELECT * FROM job_runs') }); }));
 r.get('/system', P('settings.manage'), h((req, res) => res.json({ jobs: db.all('SELECT * FROM job_runs'), db: { events: db.get('SELECT COUNT(*) n FROM events').n }, node: process.version })));

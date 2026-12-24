@@ -118,12 +118,12 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
     const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
     el.innerHTML = `<div class="kpis">${kpi('All orders', fmt.n(all))}${d.statuses.map((s) => kpi(cap(s), fmt.n(d.counts[s] || 0), s === 'confirmed' ? 'waiting for you' : '')).join('')}${d.counts.awaiting_payment ? kpi('Awaiting payment', fmt.n(d.counts.awaiting_payment), 'card not paid yet') : ''}</div>
       <div id="smsacc"></div>
-      <div class="toolbar"><label>Show <select id="ost"><option value="">All</option>${d.statuses.map((s) => `<option value="${s}" ${s === st ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label><span class="muted">A new order and every status change send the customer an email and an SMS (once per status). Delivered also asks for feedback.</span><span class="sp"></span><button class="btn" id="oref">Refresh</button></div>
+      <div class="toolbar"><label>Show <select id="ost"><option value="">All</option>${d.statuses.map((s) => `<option value="${s}" ${s === st ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label><span class="muted">A new order and every status change send the customer an email (once per status). Delivered also asks for feedback.</span><span class="sp"></span><button class="btn" id="oref">Refresh</button></div>
       <div id="omsg"></div>
       ${d.rows.length ? d.rows.map((o) => `<div class="card" style="margin-bottom:12px"><div class="toolbar" style="margin:0 0 8px"><b>${esc(o.order_id)}</b> ${pill(o.status.replaceAll('_', ' '), ORDER_PILL[o.status])}${o.preorder ? ' ' + pill('pre-order', 'y') : ''}${o.due_by ? ` <b>${o.due_by < Date.now() ? 'LATE, was due' : 'deliver by'} ${new Date(o.due_by).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</b>` : ''} <span class="muted">${fmt.dt(o.created_at)}</span><span class="sp"></span><b>${fmt.money(o.total)}</b> <span class="muted">${o.payment_method === 'cod' ? 'Cash on delivery' : `Card · ${esc(({ paid: 'paid', paid_after_cancel: 'PAID AFTER CANCEL', wrong_amount: 'WRONG AMOUNT', chargedback: 'CHARGED BACK' })[o.payment_status] || 'not paid')}${o.payment_ref ? ' · PayHere ' + esc(o.payment_ref) : ''}`}</span></div>${['paid_after_cancel', 'wrong_amount', 'chargedback'].includes(o.payment_status) || (o.status === 'cancelled' && o.payment_status === 'paid') ? '<div class="note err">Money problem: check this payment in your PayHere account and refund the customer there if needed. This site cannot send refunds.</div>' : ''}
         <div class="grid g2"><div>${o.items.map((i) => `<div>${i.qty} × ${esc(i.name)} <span class="muted">${fmt.money(i.price * i.qty)}</span></div>`).join('')}<div class="muted">Delivery ${o.shipping ? fmt.money(o.shipping) : 'free'}</div></div>
         <div><b>${esc(o.name || 'Name removed')}</b><br>${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '<span class="muted">no phone</span>'}<br>${esc(o.address)}${o.customer_id ? `<br><a href="#/journey/${esc(o.customer_id)}">Customer ${esc(o.customer_id)}</a>` : ''}</div></div>
-        <div class="toolbar" style="margin:10px 0 0"><div>${sentList('Email to customer', o.mail, o, can, 'mail')}</div><div>${sentList('SMS to customer', o.sms, o, can, 'sms')}</div><span class="sp"></span>
+        <div class="toolbar" style="margin:10px 0 0"><div>${sentList('Email to customer', o.mail, o, can, 'mail')}</div>${o.sms.length ? `<div>${sentList('SMS to customer', o.sms, o, can && !d.sms_off, 'sms')}</div>` : ''}<span class="sp"></span>
         ${can && o.status !== 'cancelled' ? `<label>Status <select data-st="${esc(o.order_id)}" data-was="${esc(o.status)}">${(o.status === 'awaiting_payment' ? ['awaiting_payment', 'cancelled'] : d.statuses).map((s) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label>` : ''}</div></div>`).join('') : empty('No orders yet.')}`;
     $('#ost').onchange = () => { PAGES.orders.st = $('#ost').value; PAGES.orders.render(el); };
     $('#oref').onclick = () => PAGES.orders.render(el);
@@ -131,7 +131,7 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
     $$('[data-st]').forEach((s) => (s.onchange = async () => {
       if (s.value === 'cancelled') { // asked inside the page, so it also works where browser pop-ups are blocked
         const box = document.createElement('div'); box.className = 'note'; box.style.marginTop = '10px';
-        box.innerHTML = '<b>Cancel this order?</b> The items go back into stock, the customer gets an email and an SMS, and it cannot be reopened. <button class="btn danger sm" data-y>Yes, cancel order</button> <button class="btn sm" data-n>Keep order</button>';
+        box.innerHTML = '<b>Cancel this order?</b> The items go back into stock, the customer gets an email, and it cannot be reopened. <button class="btn danger sm" data-y>Yes, cancel order</button> <button class="btn sm" data-n>Keep order</button>';
         s.closest('.card').append(box); s.disabled = true;
         const yes = await new Promise((ok) => { box.querySelector('[data-y]').onclick = () => ok(true); box.querySelector('[data-n]').onclick = () => ok(false); });
         box.remove(); s.disabled = false; if (!yes) { s.value = s.dataset.was; return; }
@@ -149,7 +149,7 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
       el.append(box);
       lockBox(box, () => api('/settings/order_alert', { method: 'PUT', body: { emails: $('#oae').value.split(/[\s,;]+/).filter(Boolean) } }));
     }).catch(() => {});
-    if (can) api('/sms/account').then((a) => { const x = $('#smsacc'); if (!x) return; x.innerHTML = a.error ? `<div class="note"><b>Notify.lk problem:</b> <span class="err">${esc(a.error)}</span></div>` : a.sender_id !== undefined ? `<div class="note">Notify.lk: ${a.active ? 'active' : '<b>not active</b>'} · balance <b>LKR ${esc(String(a.balance ?? '?'))}</b> · sender ID <b>${esc(a.sender_id || 'missing')}</b></div>` : '<div class="note">SMS is not connected.</div>'; }).catch(() => {});
+    if (can) api('/sms/account').then((a) => { const x = $('#smsacc'); if (!x) return; if (a.off) { x.remove(); return; } x.innerHTML = a.error ? `<div class="note"><b>Notify.lk problem:</b> <span class="err">${esc(a.error)}</span></div>` : a.sender_id !== undefined ? `<div class="note">Notify.lk: ${a.active ? 'active' : '<b>not active</b>'} · balance <b>LKR ${esc(String(a.balance ?? '?'))}</b> · sender ID <b>${esc(a.sender_id || 'missing')}</b></div>` : '<div class="note">SMS is not connected.</div>'; }).catch(() => {});
   };
   el.innerHTML = '<p class="muted">Loading…</p>'; try { await load(); } catch (e) { el.innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
 } };
@@ -313,7 +313,7 @@ function collect(root, section) {
   return out;
 }
 PAGES.settings = { title: 'Settings', async render(el) {
-  const cfg = await api('/settings'), secs = [['scoring', 'Interest scoring'], ['segments', 'Segment thresholds'], ['tracking', 'Tracking & recording'], ['consent', 'Consent banner text'], ['automation', 'Automation'], ['currency', 'Currency'], ['timezone', 'Time zone']];
+  const cfg = await api('/settings'), secs = [['scoring', 'Interest scoring'], ['segments', 'Segment thresholds'], ['tracking', 'Tracking & recording'], ['consent', 'Consent banner text'], ['automation', 'Automation'], ['currency', 'Currency'], ['timezone', 'Time zone'], ['customer_sms', 'Customer SMS']];
   const st = App.state.set || (App.state.set = 'scoring');
   el.innerHTML = `<div class="tabs">${secs.map(([k, l]) => `<button data-s="${k}" class="${k === st ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="note">${st === 'scoring' ? 'Interest score = Σ event weight, decayed with the half-life below. Weights add to a visitor/customer score and to their fragrance family / note / category affinities.' : st === 'consent' ? 'Changing the policy version re-prompts every visitor for consent.' : 'Changes apply immediately.'}</div>

@@ -60,8 +60,9 @@ function contactOf(c, ch) {
   return null;
 }
 const suppressed = (ch, addr) => !!db.get('SELECT 1 x FROM suppressions WHERE channel=? AND address_hash=?', ch, C.blind(ch === 'email' ? C.normEmail(addr) : C.normPhone(addr)));
+const smsOn = () => !!S.get('customer_sms').enabled;
 function bestChannel(c, priority) {
-  for (const ch of priority) { const a = contactOf(c, ch); if (a && !suppressed(ch, a)) return ch; }
+  for (const ch of priority) { if (ch === 'sms' && !smsOn()) continue; const a = contactOf(c, ch); if (a && !suppressed(ch, a)) return ch; }
   return null;
 }
 function recsText(owners, n, exclude = []) {
@@ -77,6 +78,7 @@ function baseVars(c) {
 }
 
 function enqueue({ customerId = null, channel, kind, subject, body, ref = null, dedupeKey, campaignId = null, scheduledAt = Date.now() }) {
+  if (channel === 'sms' && !smsOn()) return false;
   const r = db.run('INSERT OR IGNORE INTO outbox(ts,customer_id,channel,kind,campaign_id,ref,subject,body,status,dedupe_key,scheduled_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
     Date.now(), customerId, channel, kind, campaignId, ref, subject, body, 'queued', dedupeKey, scheduledAt);
   return r.changes > 0;
@@ -321,6 +323,7 @@ async function processOutbox(limit = 30) {
         if (to && suppressed(m.channel, to)) to = null;
       }
     }
+    if (m.channel === 'sms' && !smsOn()) { db.run("UPDATE outbox SET status='skipped', error='Customer SMS is switched off' WHERE id=?", m.id); continue; }
     if (!to) { db.run("UPDATE outbox SET status='skipped', error='no consent / no address / suppressed at send time' WHERE id=?", m.id); continue; }
     if (marketing && m.channel === 'email' && mailReady() && !cfg.SMTP_URL) { db.run("UPDATE outbox SET status='skipped', error='The order mailbox does not send marketing. Connect a bulk-mail service (SMTP_URL).' WHERE id=?", m.id); continue; }
     if (marketing) {
