@@ -278,7 +278,7 @@ const sentOf = (pid, ch) => db.all("SELECT id, kind, status, error, sent_at FROM
 const smsOf = (pid) => sentOf(pid, 'sms'), mailOf = (pid) => sentOf(pid, 'email');
 function orderRow(o) {
   const a = o.ship_addr_enc ? JSON.parse(C.decrypt(o.ship_addr_enc) || '{}') : {};
-  return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref, preorder: !!o.preorder, due_by: o.preorder && o.paid_at && !['delivered', 'cancelled'].includes(o.status) ? o.paid_at + require('../services/commerce').PREORDER.max_days * 864e5 : null,
+  return { order_id: o.public_id, created_at: o.created_at, status: o.status, final: o.status === 'cancelled' || (o.status === 'delivered' && !!o.final_at), subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref, preorder: !!o.preorder, due_by: o.preorder && o.paid_at && !['delivered', 'cancelled'].includes(o.status) ? o.paid_at + require('../services/commerce').PREORDER.max_days * 864e5 : null,
     name: o.ship_name_enc ? C.decrypt(o.ship_name_enc) : '', phone: o.ship_phone_enc ? C.decrypt(o.ship_phone_enc) : '', address: [a.line1, a.city, a.country].filter(Boolean).join(', '),
     customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id), mail: mailOf(o.public_id) };
 }
@@ -294,9 +294,11 @@ r.put('/orders/:pid/status', P('inventory.manage'), h(async (req, res) => {
   const out = db.tx(() => {
     const o = db.get('SELECT * FROM orders WHERE public_id=?', req.params.pid); if (!o) return { code: 404, error: 'Order not found' };
     if (o.status === to) return { ok: true, same: true };
+    if (o.status === 'delivered' && o.final_at) return { code: 409, error: 'This order is delivered. Its status is final and cannot be changed.' };
+    if (o.status === 'delivered' && to !== 'cancelled') return { code: 409, error: 'This order is already delivered. It can only be cancelled.' }; // delivered before the lock existed
     if (o.status === 'cancelled') return { code: 409, error: 'A cancelled order cannot be reopened. Ask the customer to order again.' };
     if (o.status === 'awaiting_payment' && to !== 'cancelled') return { code: 409, error: 'This card order is not paid yet. It becomes Confirmed by itself when PayHere reports the payment.' };
-    db.run('UPDATE orders SET status=? WHERE id=?', to, o.id);
+    db.run('UPDATE orders SET status=?, final_at=? WHERE id=?', to, to === 'delivered' ? Date.now() : null, o.id);
     if (to === 'cancelled') for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=? AND preorder=0', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id); // goods go back on the shelf
     A.audit(req.admin, 'order_status', o.public_id, { from: o.status, to }); return { ok: true };
   });

@@ -124,14 +124,16 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
         <div class="grid g2"><div>${o.items.map((i) => `<div>${i.qty} × ${esc(i.name)} <span class="muted">${fmt.money(i.price * i.qty)}</span></div>`).join('')}<div class="muted">Delivery ${o.shipping ? fmt.money(o.shipping) : 'free'}</div></div>
         <div><b>${esc(o.name || 'Name removed')}</b><br>${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '<span class="muted">no phone</span>'}<br>${esc(o.address)}${o.customer_id ? `<br><a href="#/journey/${esc(o.customer_id)}">Customer ${esc(o.customer_id)}</a>` : ''}</div></div>
         <div class="toolbar" style="margin:10px 0 0"><div>${sentList('Email to customer', o.mail, o, can, 'mail')}</div>${o.sms.length ? `<div>${sentList('SMS to customer', o.sms, o, can && !d.sms_off, 'sms')}</div>` : ''}<span class="sp"></span>
-        ${can && o.status !== 'cancelled' ? `<label>Status <select data-st="${esc(o.order_id)}" data-was="${esc(o.status)}">${(o.status === 'awaiting_payment' ? ['awaiting_payment', 'cancelled'] : d.statuses).map((s) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label>` : ''}</div></div>`).join('') : empty('No orders yet.')}`;
+        ${o.status === 'delivered' && o.final ? '<span><b>Delivered</b> <span class="muted">final, cannot be changed</span></span>' : can && o.status !== 'cancelled' ? `<label>Status <select data-st="${esc(o.order_id)}" data-was="${esc(o.status)}">${(['awaiting_payment', 'delivered'].includes(o.status) ? [o.status, 'cancelled'] : d.statuses).map((s) => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label>` : ''}</div></div>`).join('') : empty('No orders yet.')}`;
     $('#ost').onchange = () => { PAGES.orders.st = $('#ost').value; PAGES.orders.render(el); };
     $('#oref').onclick = () => PAGES.orders.render(el);
     const fail = (e) => { $('#omsg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; };
     $$('[data-st]').forEach((s) => (s.onchange = async () => {
-      if (s.value === 'cancelled') { // asked inside the page, so it also works where browser pop-ups are blocked
+      const ask = { cancelled: ['<b>Cancel this order?</b> The items go back into stock, the customer gets an email, and it cannot be reopened.', 'danger', 'Yes, cancel order', 'Keep order'],
+        delivered: ['<b>Did the customer receive it?</b> Delivered is the last step. After this the status cannot be changed, and the customer gets the feedback email.', 'primary', 'Yes, delivered', 'Not yet'] }[s.value];
+      if (ask) { // asked inside the page, so it also works where browser pop-ups are blocked
         const box = document.createElement('div'); box.className = 'note'; box.style.marginTop = '10px';
-        box.innerHTML = '<b>Cancel this order?</b> The items go back into stock, the customer gets an email, and it cannot be reopened. <button class="btn danger sm" data-y>Yes, cancel order</button> <button class="btn sm" data-n>Keep order</button>';
+        box.innerHTML = `${ask[0]}<br><button class="btn ${ask[1]}" style="margin:8px 6px 0 0" data-y>${ask[2]}</button><button class="btn" data-n>${ask[3]}</button>`;
         s.closest('.card').append(box); s.disabled = true;
         const yes = await new Promise((ok) => { box.querySelector('[data-y]').onclick = () => ok(true); box.querySelector('[data-n]').onclick = () => ok(false); });
         box.remove(); s.disabled = false; if (!yes) { s.value = s.dataset.was; return; }
