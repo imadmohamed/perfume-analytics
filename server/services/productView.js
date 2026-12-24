@@ -4,18 +4,18 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const money = (n, cur) => `${cur} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 // Which picture belongs to which perfume note. The pictures are our own drawings in /brand/notes. The first match wins; a note nobody knows gets a drop.
 const NOTE_PICS = [
-  ['lily-of-the-valley', /lily of the valley|muguet/], ['orange-blossom', /orange (blossom|flower)|neroli|petit ?grain/], ['pink-pepper', /pink ?(pepper|berr)/], ['black-pepper', /pepper(?!mint)/],
+  ['lily-of-the-valley', /lily of the valley|muguet|mahonial/], ['watermelon', /watermelon/], ['dragon-fruit', /dragon ?fruit|pitahaya|pitaya/], ['star-anise', /anise/], ['dates', /\bdates?\b/], ['orange-blossom', /orange (blossom|flower)|neroli|petit ?grain/], ['pink-pepper', /pink ?(pepper|berr)/], ['black-pepper', /pepper(?!mint)/],
   ['blackcurrant', /black ?-?(currant|berr)|cassis/], ['red-berries', /red ?-?(currant|berr|fruit)|cranberr/], ['raspberry', /raspberr/], ['strawberry', /strawberr/], ['juniper', /juniper|blueberr/],
-  ['ambergris', /ambergris|ambrox|ambergr/], ['amber', /amber|labdanum|benzoin|cistus/], ['incense', /incense|frankincense|olibanum|myrrh|resin|elemi/], ['smoke', /smok|tobacco|birch tar/],
-  ['pineapple', /pineapple/], ['bergamot', /bergamot/], ['lime', /lime\b/], ['lemon', /lemon|citron|yuzu|verbena|citrus/], ['mandarin', /mandarin|tangerine|clementine/], ['grapefruit', /grapefruit|pomelo/], ['orange', /orange/],
-  ['pear', /pear/], ['peach', /peach|apricot|osmanthus|nectarine|mango|lychee/], ['plum', /plum|prune|\bdate\b/], ['cherry', /cherr/], ['apple', /apple/], ['coconut', /coco ?nut/],
+  ['ambergris', /ambergris|ambrox|ambrof|ambergr/], ['amber', /amber|labdanum|benzoin|cistus/], ['incense', /incense|frankincense|olibanum|myrrh|resin|elemi/], ['smoke', /smok|tobacco|birch tar/],
+  ['pineapple', /pineapple|tropical/], ['bergamot', /bergamot/], ['lime', /lime\b/], ['lemon', /lemon|citron|yuzu|verbena|citrus/], ['mandarin', /mandarin|tangerine|clementine/], ['grapefruit', /grapefruit|pomelo/], ['orange', /orange/],
+  ['pear', /pear/], ['peach', /peach|apricot|osmanthus|nectarine|mango|lychee/], ['plum', /plum|prune/], ['cherry', /cherr|candied/], ['apple', /apple/], ['coconut', /coco ?nut/],
   ['jasmine', /jasmin|gardenia|magnolia|tiare|frangipani|water lily|freesia|white flower|cotton/], ['tuberose', /tuberose/], ['ylang', /ylang|mimosa/], ['violet', /violet|heliotrope/], ['iris', /iris|orris/], ['geranium', /geranium|cyclamen|orchid/], ['lily', /lil(y|ies)|lotus/],
   ['sandalwood', /sandal/], ['cedar', /cedar|cypress|pine\b|fir\b|driftwood|cashmere wood|cashmeran|guaiac|rosewood|papyrus/], ['oud', /\boud\b|agar ?wood|\baoud\b|ebony/], ['birch', /birch/],
   ['rose-red', /damask|taif|red rose/], ['rose', /rose\b|peony|rose\s|carnation/], ['lavender', /lavand|lavender/],
   ['cinnamon', /cinnamon|cassia/], ['cardamom', /cardam/], ['clove', /clove/], ['nutmeg', /nutmeg|mace\b|cumin|spic/], ['ginger', /ginger|turmeric/], ['saffron', /saffron/],
-  ['vanilla', /vanill/], ['tonka-bean', /tonka|coumarin/], ['coffee', /coffee/], ['cacao', /cacao|cocoa|chocolate/], ['almond', /almond|hazelnut|pistachio|praline|walnut|chestnut/], ['honey', /honey|rum\b|cognac|whisk/], ['sugar', /sugar|caramel|toffee|marshmallow|candy|cream|milk/],
-  ['patchouli', /patchouli/], ['mint', /mint/], ['basil', /basil/], ['sage', /sage|rosemary|thyme|artemisia|eucalyptus|absinth/], ['tea', /\btea\b|mat[eé]\b|bamboo|green note|grass|leaf|leaves/], ['fig', /\bfig\b/],
-  ['oakmoss', /moss|lichen/], ['vetiver', /vetiver|hay\b/], ['leather', /leather|suede|castoreum/], ['musk', /musk|powder|cashmere|aldehyd/], ['sea', /sea\b|marine|aqua|water|salt|ocean|ozon|calone/], ['cedar', /wood/],
+  ['vanilla', /vanill/], ['tonka-bean', /tonka|coumarin/], ['coffee', /coffee/], ['cacao', /cacao|cocoa|chocolate/], ['almond', /almond|hazelnut|pistachio|praline|walnut|chestnut/], ['honey', /honey|rum\b|cognac|whisk/], ['sugar', /sugar|caramel|toffee|marshmallow|gourmand|candy|cream|milk/],
+  ['patchouli', /patchouli|akigala/], ['mint', /mint/], ['basil', /basil/], ['sage', /sage|rosemary|thyme|artemisia|eucalyptus|absinth|davana/], ['tea', /\btea\b|mat[eé]\b|bamboo|green note|grass|leaf|leaves/], ['fig', /\bfig\b/],
+  ['oakmoss', /moss|lichen/], ['vetiver', /vetiver|hay\b/], ['leather', /leather|suede|castoreum/], ['musk', /musk|powder|cashmere|aldehyd/], ['sea', /sea\b|marine|aqua|water|salt|ocean|ozon|calone|mineral/], ['cedar', /wood/],
 ];
 const notePic = (n) => { const t = String(n).toLowerCase(); return '/brand/notes/' + ((NOTE_PICS.find((x) => x[1].test(t)) || ['other'])[0]) + '.webp'; };
 // One row per layer. On a phone the row is wider than the screen on purpose: the cut-off card invites a swipe.

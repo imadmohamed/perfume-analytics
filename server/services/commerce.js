@@ -148,6 +148,12 @@ function seedProducts() {
   seeded();
 }
 
+// One-time price changes the owner asked for. Each runs once, and only while the old price still stands, so an edit in the admin wins.
+const NEW_PRICES = [{ id: '9-pm', from: 19000, to: 13100 }];
+function repriceOnce(list = NEW_PRICES) {
+  for (const x of list) db.tx(() => { if (db.run("INSERT OR IGNORE INTO settings(key,value,updated_at) VALUES(?,'1',?)", `repriced:${x.id}:${x.to}`, Date.now()).changes) db.run('UPDATE products SET price=? WHERE id=? AND price=?', x.to, x.id, x.from); });
+}
+
 // Products listed in content/products.json are added once each. After that the admin owns them: edits stay, and a deleted one does not come back.
 function addListed(list = require('../content/products.json')) {
   for (const p of list) db.tx(() => {
@@ -167,4 +173,4 @@ function bottleSvg(p) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 375"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f1f1"/><stop offset="1" stop-color="#d6d6d6"/></linearGradient><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="hsl(${h},35%,92%)" stop-opacity=".95"/><stop offset=".55" stop-color="hsl(${h},45%,84%)" stop-opacity=".9"/><stop offset="1" stop-color="hsl(${h},50%,70%)" stop-opacity=".95"/></linearGradient><radialGradient id="cap" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#2f8798"/><stop offset="1" stop-color="#0a3540"/></radialGradient><filter id="bl"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="300" height="375" fill="url(#bg)"/><ellipse cx="176" cy="318" rx="74" ry="11" fill="#000" opacity=".22" filter="url(#bl)"/><rect x="92" y="150" width="116" height="164" rx="5" fill="url(#gl)" stroke="#fff" stroke-opacity=".75"/><rect x="100" y="260" width="100" height="46" fill="hsl(${h},55%,60%)" opacity=".28"/><rect x="112" y="190" width="76" height="66" fill="#fff" fill-opacity=".92"/><text x="150" y="206" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="6.5" letter-spacing="1.6" fill="#555">${x(String(p?.brand || 'MAISON OUD').toUpperCase())}</text>${label}<rect x="136" y="138" width="28" height="14" fill="#cfd9dc"/><rect x="136" y="144" width="28" height="4" fill="#EB0474"/><path d="M122 138v-24a28 28 0 0 1 56 0v24z" fill="url(#cap)"/></svg>`;
 }
 
-module.exports = { FREE_DELIVERY_OVER, DELIVERY_FEE, addListed, PREORDER, ownPath, fixPictureLinks, galleryOf, BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };
+module.exports = { FREE_DELIVERY_OVER, DELIVERY_FEE, addListed, repriceOnce, PREORDER, ownPath, fixPictureLinks, galleryOf, BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };

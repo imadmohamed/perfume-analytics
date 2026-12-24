@@ -12,7 +12,7 @@ const automation = require('./services/automation');
 const jobs = require('./jobs');
 
 commerce.seedProducts();
-commerce.addListed();
+commerce.addListed(); commerce.repriceOnce();
 commerce.fixPictureLinks();
 require('./services/blog').seed();
 automation.seedTemplates();

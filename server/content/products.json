@@ -19,5 +19,110 @@
     "price": 31000, "size_ml": 100, "stock": 0, "preorder": 1, "hue": 42,
     "description": "A warm, spicy Eau de Toilette for men by Rabanne, in the well-known gold bar bottle. It starts fresh with mandarin and mint, turns sweet and spicy with cinnamon and rose, and ends on leather and amber. Made for evenings, parties and going out.",
     "images": ["/brand/products/rabanne-1-million-1.webp", "/brand/products/rabanne-1-million-2.webp"]
+  },
+  {
+    "id": "khamrah", "sku": "LATTAFA-KHAMRAH-100", "name": "Khamrah", "brand": "Lattafa", "category": "Unisex", "gender": "Unisex", "family": "Spicy",
+    "top": ["Cinnamon", "Nutmeg", "Bergamot"], "heart": ["Dates", "Praline", "Tuberose", "Mahonial"], "base": ["Vanilla", "Tonka Bean", "Amberwood", "Myrrh", "Benzoin", "Akigalawood"],
+    "price": 15000, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 28,
+    "description": "A warm, sweet and spicy Eau de Parfum by Lattafa for men and women. It opens with cinnamon and nutmeg, turns rich with dates and praline, then settles into vanilla, tonka bean and soft woods. Best for evenings and cooler days.",
+    "images": ["/brand/products/lattafa-khamrah-1.webp", "/brand/products/lattafa-khamrah-2.webp", "/brand/products/lattafa-khamrah-3.webp"]
+  },
+  {
+    "id": "yara", "sku": "LATTAFA-YARA-100", "name": "Yara", "brand": "Lattafa", "category": "Women", "gender": "Women", "family": "Fruity",
+    "top": ["Orchid", "Heliotrope", "Tangerine"], "heart": ["Gourmand Accord", "Tropical Fruits"], "base": ["Vanilla", "Musk", "Sandalwood"],
+    "price": 12500, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 340,
+    "description": "A soft, creamy and sweet Eau de Parfum for women by Lattafa, in a pink bottle. Tangerine and orchid open it, tropical fruits make it playful, and vanilla with musk keeps it smooth on the skin. Easy to wear every day.",
+    "images": ["/brand/products/lattafa-yara-1.webp", "/brand/products/lattafa-yara-2.webp", "/brand/products/lattafa-yara-3.webp"]
+  },
+  {
+    "id": "asad", "sku": "LATTAFA-ASAD-100", "name": "Asad", "brand": "Lattafa", "category": "Men", "gender": "Men", "family": "Amber",
+    "top": ["Black Pepper", "Tobacco", "Pineapple"], "heart": ["Patchouli", "Coffee", "Iris"], "base": ["Vanilla", "Amber", "Dry Wood", "Benzoin", "Labdanum"],
+    "price": 10100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 42,
+    "description": "A strong, warm Eau de Parfum for men by Lattafa, in a black and gold bottle. It starts with black pepper and tobacco, deepens with coffee and patchouli, and dries down to vanilla and amber. Made for evenings and going out.",
+    "images": ["/brand/products/lattafa-asad-1.webp", "/brand/products/lattafa-asad-2.webp", "/brand/products/lattafa-asad-3.webp"]
+  },
+  {
+    "id": "asad-bourbon", "sku": "LATTAFA-ASADBOURBON-100", "name": "Asad Bourbon", "brand": "Lattafa", "category": "Men", "gender": "Men", "family": "Amber",
+    "top": ["Pink Pepper", "Lavender", "Mirabelle Plum"], "heart": ["Cacao", "Davana", "Nutmeg"], "base": ["Vetiver", "Bourbon Vanilla", "Amber"],
+    "price": 10600, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 20,
+    "description": "The sweeter, darker Asad: an Eau de Parfum for men by Lattafa. Lavender and plum open it, cacao and nutmeg give it warmth, and bourbon vanilla with vetiver stays on the skin. Good for evenings and cooler days.",
+    "images": ["/brand/products/lattafa-asad-bourbon-1.webp", "/brand/products/lattafa-asad-bourbon-2.webp", "/brand/products/lattafa-asad-bourbon-3.webp"]
+  },
+  {
+    "id": "khamrah-qahwa", "sku": "LATTAFA-KHAMRAHQAHWA-100", "name": "Khamrah Qahwa", "brand": "Lattafa", "category": "Unisex", "gender": "Unisex", "family": "Spicy",
+    "top": ["Cinnamon", "Cardamom", "Ginger"], "heart": ["Praline", "Candied Fruits", "White Flowers"], "base": ["Coffee", "Vanilla", "Tonka Bean", "Benzoin", "Musk"],
+    "price": 14500, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 34,
+    "description": "Khamrah with coffee: a sweet, spicy Eau de Parfum by Lattafa for men and women. Cinnamon, cardamom and ginger lead to praline, then roasted coffee and vanilla take over. Best for evenings and coffee lovers.",
+    "images": ["/brand/products/lattafa-khamrah-qahwa-1.webp", "/brand/products/lattafa-khamrah-qahwa-2.webp", "/brand/products/lattafa-khamrah-qahwa-3.webp"]
+  },
+  {
+    "id": "hawas-ice", "sku": "RASASI-HAWASICE-100", "name": "Hawas Ice", "brand": "Rasasi", "category": "Men", "gender": "Men", "family": "Fresh",
+    "top": ["Apple", "Italian Bergamot", "Italian Lemon", "Star Anise"], "heart": ["Orange Blossom", "Plum", "Cardamom"], "base": ["Moss", "Driftwood", "Amber", "Musk"],
+    "price": 13100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 205,
+    "description": "A cool, fresh Eau de Parfum for men by Rasasi. Crisp apple, bergamot and lemon open it, plum and cardamom add some sweetness, and driftwood with musk keeps it clean. A good choice for hot days.",
+    "images": ["/brand/products/rasasi-hawas-ice-1.webp", "/brand/products/rasasi-hawas-ice-2.webp", "/brand/products/rasasi-hawas-ice-3.webp"]
+  },
+  {
+    "id": "hawas-for-him", "sku": "RASASI-HAWASHIM-100", "name": "Hawas for Him", "brand": "Rasasi", "category": "Men", "gender": "Men", "family": "Fresh",
+    "top": ["Apple", "Bergamot", "Lemon", "Cinnamon"], "heart": ["Aquatic Notes", "Plum", "Cardamom", "Orange Blossom"], "base": ["Ambergris", "Musk", "Patchouli", "Driftwood"],
+    "price": 14100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 250,
+    "description": "A fresh and slightly sweet Eau de Parfum for men by Rasasi. Apple and lemon meet a touch of cinnamon, watery notes and plum come next, and ambergris with musk makes it last. Works from office to evening.",
+    "images": ["/brand/products/rasasi-hawas-for-him-1.webp", "/brand/products/rasasi-hawas-for-him-2.webp", "/brand/products/rasasi-hawas-for-him-3.webp"]
+  },
+  {
+    "id": "hawas-fire", "sku": "RASASI-HAWASFIRE-100", "name": "Hawas Fire", "brand": "Rasasi", "category": "Men", "gender": "Men", "family": "Fresh",
+    "top": ["Clary Sage"], "heart": ["Egyptian Jasmine", "Marine Notes"], "base": ["Ambergris", "Mineral Notes", "Amber"],
+    "price": 16100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 352,
+    "description": "A warm sea-air Eau de Parfum for men by Rasasi, in a red to black bottle. It opens green with clary sage, moves to jasmine and marine notes, and ends on ambergris and amber. Suits day and night.",
+    "images": ["/brand/products/rasasi-hawas-fire-1.webp", "/brand/products/rasasi-hawas-fire-2.webp", "/brand/products/rasasi-hawas-fire-3.webp"]
+  },
+  {
+    "id": "9-pm-night-out", "sku": "AFNAN-9PMNIGHTOUT-100", "name": "9 PM Night Out", "brand": "Afnan", "category": "Unisex", "gender": "Unisex", "family": "Fruity",
+    "top": ["Dragon Fruit", "Bergamot", "Cognac", "Lavender", "Apple"], "heart": ["Cardamom", "Mahonial", "Suede", "Toffee", "Cedar"], "base": ["Tonka Bean", "Akigalawood", "Ambrofix", "Patchouli"],
+    "price": 22100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 40,
+    "description": "An Extrait de Parfum by Afnan for men and women, richer than an Eau de Parfum. Dragon fruit, apple and cognac open it, toffee and suede fill the heart, and tonka bean with patchouli stays till late. Made for nights out.",
+    "images": ["/brand/products/afnan-9pm-night-out-1.webp", "/brand/products/afnan-9pm-night-out-2.webp", "/brand/products/afnan-9pm-night-out-3.webp"]
+  },
+  {
+    "id": "9-pm-rebel", "sku": "AFNAN-9PMREBEL-100", "name": "9 PM Rebel", "brand": "Afnan", "category": "Unisex", "gender": "Unisex", "family": "Fruity",
+    "top": ["Mandarin", "Pineapple", "Granny Smith Apple"], "heart": ["Cedarwood", "Oakmoss", "Vanilla"], "base": ["Caramel", "Dry Woods", "Ambergris", "Musk"],
+    "price": 18100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 350,
+    "description": "A juicy, fresh Eau de Parfum by Afnan for men and women. Pineapple, mandarin and green apple open it bright, cedarwood and oakmoss add depth, and caramel with musk leaves a soft sweet trail. Easy to wear day or night.",
+    "images": ["/brand/products/afnan-9pm-rebel-1.webp", "/brand/products/afnan-9pm-rebel-2.webp", "/brand/products/afnan-9pm-rebel-3.webp"]
+  },
+  {
+    "id": "supremacy-collectors-edition", "sku": "AFNAN-SUPREMACYCE-100", "name": "Supremacy Collector's Edition", "brand": "Afnan", "category": "Men", "gender": "Men", "family": "Fruity",
+    "top": ["Pineapple", "Bergamot", "Apple", "White Flowers"], "heart": ["Orange Blossom", "Birch", "Amber"], "base": ["Oakmoss", "Musk", "Ambergris"],
+    "price": 23500, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 210,
+    "description": "A smart, fruity and smoky Eau de Parfum for men by Afnan, in a speckled grey bottle. Pineapple and apple open it, birch and amber give it character, and oakmoss with musk keeps it elegant. Good for work and special days.",
+    "images": ["/brand/products/afnan-supremacy-collectors-edition-1.webp", "/brand/products/afnan-supremacy-collectors-edition-2.webp", "/brand/products/afnan-supremacy-collectors-edition-3.webp", "/brand/products/afnan-supremacy-collectors-edition-4.webp"]
+  },
+  {
+    "id": "club-de-nuit-intense-man", "sku": "ARMAF-CDNIM-EDT-105", "name": "Club de Nuit Intense Man", "brand": "Armaf", "category": "Men", "gender": "Men", "family": "Woody",
+    "top": ["Lemon", "Pineapple", "Bergamot", "Blackcurrant", "Apple"], "heart": ["Birch", "Jasmine", "Rose"], "base": ["Musk", "Ambergris", "Patchouli", "Vanilla"],
+    "price": 14100, "size_ml": 105, "stock": 5, "preorder": 0, "hue": 220,
+    "description": "The Eau de Toilette version of Armaf's best-known scent for men. Lemon and pineapple open it sharp, smoky birch comes through in the middle, and musk, ambergris and vanilla round it off. For day, work and evening.",
+    "images": ["/brand/products/armaf-club-de-nuit-intense-man-1.webp", "/brand/products/armaf-club-de-nuit-intense-man-2.webp", "/brand/products/armaf-club-de-nuit-intense-man-3.webp"]
+  },
+  {
+    "id": "club-de-nuit-woman", "sku": "ARMAF-CDNW-105", "name": "Club de Nuit Woman", "brand": "Armaf", "category": "Women", "gender": "Women", "family": "Floral",
+    "top": ["Orange", "Bergamot", "Grapefruit", "Peach"], "heart": ["Rose", "Jasmine", "Lychee", "Geranium"], "base": ["Patchouli", "Musk", "Vanilla", "Vetiver"],
+    "price": 18500, "size_ml": 105, "stock": 5, "preorder": 0, "hue": 18,
+    "description": "A fruity, floral Eau de Parfum for women by Armaf. Orange, grapefruit and peach open it fresh, rose, jasmine and lychee bloom in the heart, and patchouli with vanilla gives it polish. Lovely from office to dinner.",
+    "images": ["/brand/products/armaf-club-de-nuit-woman-1.webp", "/brand/products/armaf-club-de-nuit-woman-2.webp", "/brand/products/armaf-club-de-nuit-woman-3.webp", "/brand/products/armaf-club-de-nuit-woman-4.webp"]
+  },
+  {
+    "id": "lion", "sku": "RAYHAAN-LION-100", "name": "Lion", "brand": "Rayhaan", "category": "Men", "gender": "Men", "family": "Spicy",
+    "top": ["Pear", "Lavender", "Mint", "Bergamot"], "heart": ["Cinnamon", "Clary Sage", "Cumin"], "base": ["Vanilla", "Amber", "Cedar", "Patchouli"],
+    "price": 8100, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 28,
+    "description": "A bold, sweet and spicy Eau de Parfum for men by Rayhaan, in a black bottle with a lion on the front. Pear, mint and lavender open it, cinnamon warms it up, and vanilla with amber stays behind. Best for evenings.",
+    "images": ["/brand/products/rayhaan-lion-1.webp", "/brand/products/rayhaan-lion-2.webp", "/brand/products/rayhaan-lion-3.webp"]
+  },
+  {
+    "id": "atlantis-extrait", "sku": "FA-ATLANTIS-100", "name": "Atlantis Extrait", "brand": "French Avenue", "category": "Unisex", "gender": "Unisex", "family": "Fresh",
+    "top": ["Orange", "Mandarin", "Lemon"], "heart": ["Watermelon", "Coconut"], "base": ["Cacao", "Amberwood", "Ambergris"],
+    "price": 16500, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 235,
+    "description": "A summery Extrait de Parfum by French Avenue for men and women. Orange, mandarin and lemon open it, watermelon and coconut bring the beach, and a little cacao with amber wood makes it warm. Made for sunny days.",
+    "images": ["/brand/products/french-avenue-atlantis-1.webp", "/brand/products/french-avenue-atlantis-2.webp", "/brand/products/french-avenue-atlantis-3.webp"]
   }
 ]
