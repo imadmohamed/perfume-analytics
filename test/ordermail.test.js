@@ -19,7 +19,7 @@ test('a new order emails the buyer from the shop mailbox with every detail, safe
   const id = await buy('Nimali <b>Perera', 'buyer@example.com');
   assert.equal(sent.length, 1); const m = sent[0];
   assert.equal(m.to, 'buyer@example.com'); assert.match(m.from, /orders@shop\.example/); assert.equal(opts.secure, true); assert.equal(opts.auth.user, 'orders@shop.example');
-  for (const t of [id, 'Citrus Medina', '2 &times;', 'Total', '12 Galle Road', 'Cash on delivery', '+94771234567', 'https://shop.example/brand/mail-logo.png', 'https://shop.example/share/citrus-medina.jpg']) assert.ok(m.html.includes(t), 'html has ' + t);
+  for (const t of [id, 'Citrus Medina', '2 &times;', 'Total', '12 Galle Road', 'Cash on delivery', '+94771234567', 'https://shop.example/brand/mail-logo-dusk.png', 'https://shop.example/share/citrus-medina.jpg']) assert.ok(m.html.includes(t), 'html has ' + t);
   assert.ok(m.text.includes(id) && m.text.includes('Citrus Medina'), 'plain text version too');
   assert.ok(!m.html.includes('<b>Perera') && m.html.includes('Colombo &lt;3')); assert.ok(!/undefined|null|NaN/.test(m.html));
 });

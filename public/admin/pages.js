@@ -86,7 +86,7 @@ PAGES.activity = {
 };
 
 // ================= 4. Customer journey =================
-const TL = { session: '#2f5d8a', page_view: '#9aa4b2', view_item: '#3b8a6a', view_item_list: '#9aa4b2', select_item: '#9aa4b2', search: '#8a4f7d', add_to_wishlist: '#b5483a', remove_from_wishlist: '#b5483a', add_to_cart: '#c27c0e', remove_from_cart: '#c27c0e', begin_checkout: '#c27c0e', purchase: '#2e7d5b', order: '#2e7d5b', cart_abandoned: '#b5483a', checkout_abandoned: '#b5483a', message: '#5b8fb9', consent: '#7a7f8a', identify: '#1d1f24', sign_up: '#1d1f24', login: '#1d1f24', generate_lead: '#1d1f24' };
+const TL = { session: '#4B463F', page_view: '#B8B0A4', view_item: '#7A8060', view_item_list: '#B8B0A4', select_item: '#B8B0A4', search: '#A8703A', add_to_wishlist: '#9C3626', remove_from_wishlist: '#9C3626', add_to_cart: '#A8703A', remove_from_cart: '#A8703A', begin_checkout: '#A8703A', purchase: '#3F6B45', order: '#3F6B45', cart_abandoned: '#9C3626', checkout_abandoned: '#9C3626', message: '#8E877C', consent: '#6B6358', identify: '#23211C', sign_up: '#23211C', login: '#23211C', generate_lead: '#23211C' };
 PAGES.journey = { title: 'Customer Journey', async render(el, args) {
   el.innerHTML = `<div class="toolbar"><input id="jq" placeholder="Customer ID (CUS-000012), exact email, phone, or visitor id" style="min-width:380px"><button class="btn primary" id="jgo">Show journey</button></div><div id="jb"></div>`;
   const go = async (q, visitor) => {

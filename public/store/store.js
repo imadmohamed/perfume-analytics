@@ -27,7 +27,7 @@ function layout(active) {
   const on = (h) => (here === h ? ' class="on"' : '');
   document.body.insertAdjacentHTML('afterbegin', `<header class="top"><div class="in">
     <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">${ICON.menu}</button>
-    <a class="logo" href="/" data-pa-id="logo" aria-label="Ceylon Dusk home"><img src="/brand/logo.svg" alt="Ceylon Dusk" width="297" height="34"></a>
+    <a class="logo" href="/" data-pa-id="logo" aria-label="Ceylon Dusk home"><img src="/brand/logo-dusk.svg" alt="Ceylon Dusk" width="178" height="38"></a>
     <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/preorder"${on('/preorder')} data-pa-id="nav-preorder">Pre-order</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
     <div class="icons"><button id="searchbtn" aria-label="Search" aria-expanded="false" data-pa-id="nav-search">${ICON.search}</button>
       <a href="/account" aria-label="Account" data-pa-id="nav-account">${ICON.user}</a><a class="hide-m" href="/wishlist" aria-label="Wishlist" data-pa-id="nav-wishlist">${ICON.heart}</a>
@@ -35,7 +35,7 @@ function layout(active) {
     <form class="search" action="/" method="get" role="search"><input name="q" placeholder="Search perfumes, notes" aria-label="Search" required autocomplete="off"><input type="hidden" name="s" value="1"><button class="btn" type="submit">Search</button></form></div></header>`);
   const li = (href, text, id) => `<li><a href="${href}" data-pa-id="foot-${id}">${text}</a></li>`;
   const col = (title, links) => `<nav aria-label="${title}"><h2>${title}</h2><ul>${links}</ul></nav>`;
-  document.body.insertAdjacentHTML('beforeend', `<footer class="site"><div class="brand"><a href="/" aria-label="Ceylon Dusk home"><img src="/brand/logo-white.svg" alt="Ceylon Dusk" width="245" height="28" loading="lazy"></a><p>Where Arabian scents meet Sri Lankan cinnamon</p></div>
+  document.body.insertAdjacentHTML('beforeend', `<footer class="site"><div class="brand"><a href="/" aria-label="Ceylon Dusk home"><img src="/brand/logo-dusk-silver.svg" alt="Ceylon Dusk" width="206" height="44" loading="lazy"></a><p>Where Arabian scents meet Sri Lankan cinnamon</p></div>
     <div class="cols">${col('Ceylon Dusk', li('/about-us', 'About us', 'about') + li('/contact-us', 'Contact us', 'contact') + li('/privacy-policy', 'Privacy policy', 'policy') + li('/blog', 'Blog', 'blog'))}
     ${col('Support', li('/delivery-info', 'Delivery info', 'delivery') + li('/faq', 'FAQ', 'faq') + '<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li>')}
     ${col('Account', li('/account', 'My account', 'account') + li('/wishlist', 'Wishlist', 'wishlist') + li('/cart', 'My bag', 'bag'))}

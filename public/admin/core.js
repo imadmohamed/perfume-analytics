@@ -89,10 +89,10 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- charts (Chart.js) ----------
-const COLORS = ['#03A0CD', '#EB0474', '#1C5F6D', '#F2A100', '#7A4FBF', '#5BC0DE', '#8c8f3a', '#7a8a90'];
+const COLORS = ['#5F452B', '#C3AE93', '#23211C', '#A8703A', '#8E877C', '#7A8060', '#B9563F', '#D9BE8C'];
 function chart(id, cfg) {
   const el = document.getElementById(id); if (!el) return;
-  Chart.defaults.font.family = 'system-ui'; Chart.defaults.color = '#5b606b';
+  Chart.defaults.font.family = "'Inter Tight',Inter,system-ui,sans-serif"; Chart.defaults.color = '#4B463F';
   const c = new Chart(el, { ...cfg, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { display: (cfg.data.datasets.length > 1) || cfg.type === 'doughnut', position: 'bottom' } }, ...(cfg.options || {}) } });
   App.charts.push(c); return c;
 }

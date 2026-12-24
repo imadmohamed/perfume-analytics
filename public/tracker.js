@@ -31,12 +31,12 @@
   function gpc() { return navigator.globalPrivacyControl === true; }
 
   // ---------------------------------------------------------------- consent UI
-  var CSS = '#pa-consent{position:fixed;z-index:2147483000;left:16px;bottom:16px;max-width:430px;background:#fff;color:#1d1d1f;border:1px solid #d9d4c8;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.18);padding:18px;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}' +
-    '#pa-consent h2{font-size:16px;margin:0 0 6px}#pa-consent p{margin:0 0 12px;color:#444}#pa-consent .pa-row{display:flex;gap:8px;flex-wrap:wrap}' +
-    '#pa-consent button{flex:1;min-width:110px;padding:10px 12px;border-radius:8px;border:1px solid #1C5F6D;background:#fff;color:#1C5F6D;font:600 14px system-ui;cursor:pointer}' +
-    '#pa-consent button.pa-primary{background:#EB0474;border-color:#EB0474;color:#fff}#pa-consent button.pa-teal{background:#1C5F6D;border-color:#1C5F6D}#pa-consent button:focus-visible{outline:3px solid #03A0CD;outline-offset:2px}' +
-    '#pa-consent .pa-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #eee}#pa-consent .pa-opt input{margin-top:3px;width:18px;height:18px}' +
-    '#pa-consent .pa-opt b{display:block}#pa-consent .pa-opt span{color:#555;font-size:13px}#pa-consent a{color:#1C5F6D}#pa-consent .pa-note{font-size:12px;color:#666;margin-top:8px}';
+  var CSS = '#pa-consent{position:fixed;z-index:2147483000;left:16px;bottom:16px;max-width:430px;background:#FFFCF7;color:#23211C;border:1px solid #DCCDB7;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.18);padding:18px;font:14px/1.45 "Inter Tight",Inter,system-ui,sans-serif}' +
+    '#pa-consent h2{font-size:16px;margin:0 0 6px}#pa-consent p{margin:0 0 12px;color:#4B463F}#pa-consent .pa-row{display:flex;gap:8px;flex-wrap:wrap}' +
+    '#pa-consent button{flex:1;min-width:110px;padding:10px 12px;border-radius:8px;border:1px solid #23211C;background:#fff;color:#23211C;font:600 14px "Inter Tight",Inter,system-ui,sans-serif;cursor:pointer}' +
+    '#pa-consent button.pa-primary{background:#5F452B;border-color:#5F452B;color:#fff}#pa-consent button.pa-teal{background:#23211C;border-color:#23211C}#pa-consent button:focus-visible{outline:3px solid #C3AE93;outline-offset:2px}' +
+    '#pa-consent .pa-opt{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #E6DBCA}#pa-consent .pa-opt input{margin-top:3px;width:18px;height:18px}' +
+    '#pa-consent .pa-opt b{display:block}#pa-consent .pa-opt span{color:#4B463F;font-size:13px}#pa-consent a{color:#23211C}#pa-consent .pa-note{font-size:12px;color:#4B463F;margin-top:8px}';
   var CATS = [
     ['analytics', 'Analytics', 'Anonymous first-party statistics: pages, time on site, clicks, scroll depth, where visitors come from. Also Google Analytics if enabled.'],
     ['recording', 'Session recordings', 'Replays of how you use the site to find usability problems. All typed text is masked; payment and account pages are never recorded.'],

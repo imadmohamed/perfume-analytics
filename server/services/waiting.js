@@ -7,13 +7,13 @@ let html = null;
 function page() {
   if (html) return html;
   const film = fs.readFileSync(path.join(STORE, 'intro-play.js'), 'utf8');
-  return (html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ceylon Dusk</title><meta name="theme-color" content="#0f2830"><style>
-html,body{margin:0;height:100%;background:#0f2830}
-#intro{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 46.6%,#1d5463 0,#174453 24%,#13343f 52%,#0f2830 82%) #0f2830}
-#intro .lt{position:absolute;inset:0;background:#f6fafb;opacity:0}#intro .st{position:absolute;left:9.1%;width:81.8%;top:50%;height:0}
+  return (html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Ceylon Dusk</title><meta name="theme-color" content="#23211C"><style>
+html,body{margin:0;height:100%;background:#23211C}
+#intro{position:fixed;inset:0;overflow:hidden;background:radial-gradient(circle at 50% 46.6%,#4B463F 0,#37332D 24%,#2B2924 52%,#23211C 82%) #23211C}
+#intro .lt{position:absolute;inset:0;background:#F5EFE6;opacity:0}#intro .st{position:absolute;left:-10%;width:120%;top:50%;height:0}
 #intro svg{position:absolute;left:0;top:0;width:100%;height:auto;aspect-ratio:1106/434;margin-top:-19.6%;overflow:visible}
-#say{position:fixed;left:20px;right:20px;bottom:calc(36px + env(safe-area-inset-bottom,0px));margin:auto;max-width:420px;padding:16px 18px;border-radius:14px;background:#fff;color:#12313b;font:16px/1.5 Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 8px 30px rgba(18,49,59,.25)}
-#say[hidden]{display:none}#say button{display:block;width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:#1c5f6d;color:#fff;font:inherit;font-weight:600}#say a{color:#1c5f6d}
+#say{position:fixed;left:20px;right:20px;bottom:calc(36px + env(safe-area-inset-bottom,0px));margin:auto;max-width:420px;padding:16px 18px;border-radius:14px;background:#fff;color:#23211C;font:16px/1.5 'Inter Tight',Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;text-align:center;box-shadow:0 8px 30px rgba(35,33,28,.25)}
+#say[hidden]{display:none}#say button{display:block;width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:#5F452B;color:#fff;font:inherit;font-weight:600}#say a{color:#5F452B}
 </style></head><body><div id="intro" aria-hidden="true"></div><div id="say" role="status" hidden></div><script>${film}</script><script>
 (function () {
   var box = document.getElementById('intro'), say = document.getElementById('say'), t0 = Date.now(), shown = '';

@@ -378,7 +378,7 @@ r.post('/back-in-stock', authLimit, h((req, res) => {
 
 r.get('/unsubscribe', h((req, res) => {
   const ok = automation.unsubscribe(String(req.query.t || ''), req.query.ch);
-  res.type('html').send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><body style="font-family:system-ui;max-width:480px;margin:15vh auto;padding:0 20px"><h2>${ok ? 'You have been unsubscribed' : 'Link not valid'}</h2><p>${ok ? 'We will not send you marketing messages any more. You can change this any time in your account.' : 'This unsubscribe link is invalid or has already been used.'}</p>`);
+  res.type('html').send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#F5EFE6;color:#23211C;font-family:Inter Tight,Inter,system-ui;max-width:480px;margin:15vh auto;padding:0 20px"><h2>${ok ? 'You have been unsubscribed' : 'Link not valid'}</h2><p>${ok ? 'We will not send you marketing messages any more. You can change this any time in your account.' : 'This unsubscribe link is invalid or has already been used.'}</p>`);
 }));
 
 module.exports = r;

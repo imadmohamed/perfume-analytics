@@ -7,8 +7,8 @@
   if (/bot|crawl|spider|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent)) return; // search engines should see the shop itself
   if (seen || !root.animate || !is('(max-width: 600px) and (orientation: portrait)') || is('(prefers-reduced-motion: reduce)')) return;
   var box = document.createElement('div'), css = document.createElement('style'), js = document.createElement('script'), left = false, slow;
-  css.textContent = '#intro{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:radial-gradient(circle at 50% 46.6%,#1d5463 0,#174453 24%,#13343f 52%,#0f2830 82%) #0f2830}#intro.land{background:none}#intro.off{opacity:0;transition:opacity .25s;pointer-events:none}'
-    + '#intro .lt{position:absolute;inset:0;background:#f6fafb;opacity:0;will-change:opacity}#intro .st{position:absolute;left:9.1%;width:81.8%;top:50%;height:0}'
+  css.textContent = '#intro{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:radial-gradient(circle at 50% 46.6%,#4B463F 0,#37332D 24%,#2B2924 52%,#23211C 82%) #23211C}#intro.land{background:none}#intro.off{opacity:0;transition:opacity .25s;pointer-events:none}'
+    + '#intro .lt{position:absolute;inset:0;background:#F5EFE6;opacity:0;will-change:opacity}#intro .st{position:absolute;left:-10%;width:120%;top:50%;height:0}'
     + '#intro svg{position:absolute;left:0;top:0;width:100%;height:auto;aspect-ratio:1106/434;margin-top:-19.6%;overflow:visible;transform-origin:0 0;will-change:transform}html.intro{overflow:hidden}html.intro header.top .logo img{opacity:0}';
   function leave(landed) {
     if (left) return; left = true; clearTimeout(slow); root.classList.remove('intro');

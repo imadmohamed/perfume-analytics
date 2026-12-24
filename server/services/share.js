@@ -13,7 +13,7 @@ const productView = require('./productView');
 const S = require('./settings');
 
 const PUB = path.join(__dirname, '..', '..', 'public');
-const SHOP_CARD = path.join(PUB, 'brand', 'link-card.png'); // a new file name makes the apps fetch the new picture
+const SHOP_CARD = path.join(PUB, 'brand', 'link-card-dusk.jpg'); // a new file name makes the apps fetch the new picture
 const DIR = path.join(cfg.DATA_DIR, 'share');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const find = (id) => { const p = db.get('SELECT * FROM products WHERE id=? AND active=1', String(id)); return p ? commerce.product(p) : null; };
@@ -34,10 +34,10 @@ const versionOf = (s) => crypto.createHash('sha256').update(s).digest('hex').sli
 function imageFor(p) {
   const u = p.image;
   if (/^https:/.test(u) && !localFile(u)) return u; // hosted elsewhere: the app fetches it directly
-  return localFile(u) ? `${origin()}/share/card/${encodeURIComponent(p.id)}.jpg?v=${versionOf(u + CARD)}` : `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`;
+  return localFile(u) ? `${origin()}/share/card/${encodeURIComponent(p.id)}.jpg?v=${versionOf(u + CARD)}` : `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`;
 }
 // The picture chat apps show for a product link: square, with our small logo in the bottom left corner. Mails and search engines keep the plain photo.
-const CARD = 'logo-1'; // change this when the design changes, so apps fetch the new picture
+const CARD = 'dusk-1'; // change this when the design changes, so apps fetch the new picture
 async function cardJpeg(id) { // -> path of the JPEG
   const p = find(id); const src = p && localFile(p.image);
   if (!src) return jpeg('_shop');
@@ -47,9 +47,9 @@ async function cardJpeg(id) { // -> path of the JPEG
     const sharp = require('sharp'), S = 1000, tmp = `${out}.${process.pid}.${Date.now()}.tmp`;
     const { data, info } = await sharp(src, { limitInputPixels: 60e6 }).rotate().resize(S, S, { fit: 'inside' }).flatten({ background: '#ffffff' }).png().toBuffer({ resolveWithObject: true });
     const w = S - info.width, h = S - info.height; // the photo's own background carries on to the edges
-    const logo = await sharp(path.join(PUB, 'brand', 'icon.svg'), { density: 300 }).resize({ height: 112 }).png().toBuffer({ resolveWithObject: true });
+    const logo = await sharp(path.join(PUB, 'brand', 'mark-dusk.svg'), { density: 300 }).resize({ height: 112 }).png().toBuffer({ resolveWithObject: true });
     const square = await sharp(data).extend({ left: w >> 1, right: w - (w >> 1), top: h >> 1, bottom: h - (h >> 1), extendWith: 'copy' }).png().toBuffer();
-    await sharp(square).composite([{ input: logo.data, left: 44, top: S - 44 - logo.info.height }]).jpeg({ quality: 80, mozjpeg: true }).toFile(tmp);
+    await sharp(square).composite([{ input: { create: { width: S, height: S, channels: 3, background: '#F5EFE6' } }, blend: 'multiply' }, { input: logo.data, left: 44, top: S - 44 - logo.info.height }]).jpeg({ quality: 80, mozjpeg: true }).toFile(tmp);
     fs.renameSync(tmp, out);
   }
   return out;
@@ -70,7 +70,7 @@ const pages = {}; const page = (f) => (pages[f] ??= fs.readFileSync(path.join(PU
 const abs = (u) => (/^https:/.test(u) ? u : origin() + u);
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c')}</script>`;
 const crumbs = (...list) => ld({ '@type': 'BreadcrumbList', itemListElement: list.map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin() + u })) });
-const LOGO = () => origin() + '/brand/app-icon.png';
+const LOGO = () => origin() + '/brand/app-icon-dusk.png';
 // tab: the title search engines show (title is what chat apps show in a preview). fill: text placed in the page before any script runs.
 function withTags(html, { title, tab, desc, image, url, type, price, currency, extra = '', fill = {} }) {
   const m = (k, v, a = 'property') => (v === undefined ? '' : `<meta ${a}="${k}" content="${esc(v)}">`);
@@ -109,7 +109,7 @@ function productPage(id) {
 function homePage() {
   const list = db.all('SELECT * FROM products WHERE active=1').map(commerce.product).sort(byName), cards = list.map(card), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
   cards.splice(2, 0, TILE);
-  return withTags(page('index.html'), { title: 'Perfumes', tab: 'Arabian Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, desc,
+  return withTags(page('index.html'), { title: 'Perfumes', tab: 'Arabian Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, desc,
     extra: ld({ '@type': 'OnlineStore', name: 'Ceylon Dusk', url: origin() + '/', logo: LOGO(), slogan: 'Where Arabian scents meet Sri Lankan cinnamon', areaServed: 'LK', ...(cfg.SMTP_USER ? { email: cfg.SMTP_USER } : {}) }) + ld({ '@type': 'WebSite', name: 'Ceylon Dusk', url: origin() + '/' }),
     fill: { GRID: cards.join(''), POSTS: postRow(blog.live(3), 'From our blog') } });
 }
@@ -120,7 +120,7 @@ function preorderPage() {
 ${open || !list.length ? '' : '<p class="panel wait"><b>Pre-orders open soon.</b> We are getting card payment ready.</p>'}
 <div class="grid" id="grid">${list.map(card).join('')}</div>${list.length ? '' : '<p class="panel">The first pre-order perfumes are coming soon. <a href="/">See what is in stock now</a></p>'}</main>`;
   const js = "layout();(async()=>{bindCards(document.body);await loadWishlist();markWished()})();";
-  return withTags(shell(main).replace('layout();', () => js), { title: 'Pre-order perfumes', tab: 'Pre-order Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/preorder', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`,
+  return withTags(shell(main).replace('layout();', () => js), { title: 'Pre-order perfumes', tab: 'Pre-order Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/preorder', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`,
     desc: `Pre-order Arabian perfumes in Sri Lanka. Pay by card and get your bottle delivered in ${t}.`, extra: list.length ? crumbs(['Shop', '/'], ['Pre-order', '/preorder']) : '<meta name="robots" content="noindex">' });
 }
 // ---------- blog ----------
@@ -129,11 +129,11 @@ const day = (ms) => new Date(ms).toISOString();
 function blogPage(missing) {
   const list = blog.live();
   return withTags(shell(`<main><h1>${missing ? 'This article is not here' : 'Perfume guides'}</h1><p class="lead">${missing ? 'It may have moved. Here is what you can read.' : 'Plain answers about choosing, wearing and keeping perfume in Sri Lanka.'}</p>${list.length ? `<div class="posts">${list.map(postCard).join('')}</div>` : '<p class="muted">Our first article is coming soon.</p>'}</main>`),
-    { title: 'Perfume guides', tab: 'Perfume guides for Sri Lanka · Ceylon Dusk', desc: 'Plain answers about choosing, wearing and keeping perfume in Sri Lanka: strength, lasting longer in the heat, checking originals and more.', type: 'website', url: origin() + '/blog', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, extra: missing || !list.length ? '<meta name="robots" content="noindex">' : crumbs(['Shop', '/'], ['Blog', '/blog']) });
+    { title: 'Perfume guides', tab: 'Perfume guides for Sri Lanka · Ceylon Dusk', desc: 'Plain answers about choosing, wearing and keeping perfume in Sri Lanka: strength, lasting longer in the heat, checking originals and more.', type: 'website', url: origin() + '/blog', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, extra: missing || !list.length ? '<meta name="robots" content="noindex">' : crumbs(['Shop', '/'], ['Blog', '/blog']) });
 }
 function postPage(slug, preview) {
   const p = preview || blog.find(slug); if (!p) return null;
-  const url = `${origin()}/blog/${p.slug}`, at = p.publish_at || Date.now(), image = p.cover ? abs(p.cover) : `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`;
+  const url = `${origin()}/blog/${p.slug}`, at = p.publish_at || Date.now(), image = p.cover ? abs(p.cover) : `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`;
   const buy = blog.products(p).map(find).filter(Boolean).map((x) => `<a class="shopit" href="/product/${encodeURIComponent(x.id)}"><img src="${esc(x.image)}" alt="${esc(fullName(x))}" loading="lazy"><span><b>${esc(fullName(x))}</b>${esc(x.size_ml)} ml · ${esc(money(x))}<i>${x.in_stock ? 'See it in the shop' : 'Sold out for now'}</i></span></a>`).join('');
   const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: S.get('timezone') }).format(new Date(at));
   return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(p.cover)}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${postRow(blog.live(3, p.id), 'Read next')}</main>`),
@@ -148,7 +148,7 @@ function infoPage(slug) { // prices and times come from the shop itself, so thes
   const p = INFO[slug]; if (!p) return null;
   const t = S.get('retention'), v = { fee: commerce.DELIVERY_FEE.toLocaleString('en-US'), over: commerce.FREE_DELIVERY_OVER.toLocaleString('en-US'), wait: commerce.PREORDER.text, stat: t.events_days, rec: t.recordings_days, msg: t.outbox_days, cust: t.inactive_customer_months };
   const body = blog.render(p.body.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m)).replace(/\borders@ceylondusk\.lk\b/g, '<a href="mailto:$&">$&</a>');
-  return withTags(shell(`<main><article class="article"><h1>${esc(p.title)}</h1><div class="body">${body}</div></article></main>`), { title: p.title, tab: `${p.title} · Ceylon Dusk`, desc: p.desc, type: 'website', url: `${origin()}/${slug}`, image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, extra: crumbs(['Shop', '/'], [p.title, '/' + slug]) });
+  return withTags(shell(`<main><article class="article"><h1>${esc(p.title)}</h1><div class="body">${body}</div></article></main>`), { title: p.title, tab: `${p.title} · Ceylon Dusk`, desc: p.desc, type: 'website', url: `${origin()}/${slug}`, image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, extra: crumbs(['Shop', '/'], [p.title, '/' + slug]) });
 }
 const robots = () => `User-agent: *\n${['/checkout', '/cart', '/account', '/order/', '/wishlist', '/feedback'].map((x) => 'Disallow: ' + x).join('\n')}\n\nSitemap: ${origin()}/sitemap.xml\n`;
 function sitemap() {
