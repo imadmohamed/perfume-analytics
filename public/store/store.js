@@ -42,7 +42,12 @@ function layout(active) {
 const setBag = (n) => { const e = $('#bagcount'); if (e) { e.textContent = n; e.dataset.n = n; } };
 
 const stars = (n) => `<span class="stars" role="img" aria-label="${n} out of 5 stars">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= Math.round(n) ? 'on' : ''}">★</i>`).join('')}</span>`;
-const reviewCard = (r) => `<article class="rev">${stars(r.rating)}${r.text ? `<p>${esc(r.text)}</p>` : ''}<div class="who">${esc(r.name)} · bought ${r.product ? `<a href="/product/${encodeURIComponent(r.product_id)}">${esc(r.product)}</a>` : 'this perfume'} · ${new Date(r.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div></article>`;
+const reviewCard = (r) => `<article class="rev">${stars(r.rating)}${r.text ? `<p>${esc(r.text)}</p>` : ''}${r.photos?.length ? `<div class="rpics">${r.photos.map((u, i) => `<button type="button" data-pic="${esc(u)}" aria-label="Open picture ${i + 1} from ${esc(r.name)}"><img src="${esc(u)}" alt="" loading="lazy" width="84" height="84"></button>`).join('')}</div>` : ''}<div class="who">${esc(r.name)} · bought ${r.product ? `<a href="/product/${encodeURIComponent(r.product_id)}">${esc(r.product)}</a>` : 'this perfume'} · ${new Date(r.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div></article>`;
+document.addEventListener('click', (e) => { // a customer's picture opens large; a tap anywhere closes it
+  const b = e.target.closest('[data-pic]'); if (!b) return;
+  const d = document.createElement('dialog'); d.className = 'rbig'; d.innerHTML = `<img src="${esc(b.dataset.pic)}" alt="Picture from a buyer"><button type="button" aria-label="Close">×</button>`;
+  d.onclick = () => d.close(); d.onclose = () => d.remove(); document.body.append(d); d.showModal();
+});
 let wished = new Set();
 async function loadWishlist() { try { wished = new Set((await api('/wishlist')).ids); } catch { } }
 // ---- picture slideshow: cards and product page rotate through a product's pictures every 3 seconds

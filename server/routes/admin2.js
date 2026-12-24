@@ -317,10 +317,20 @@ r.put('/posts/:id', P('campaigns.manage'), h((req, res) => { blog.save(+req.para
 r.delete('/posts/:id', P('campaigns.manage'), h((req, res) => { db.run('DELETE FROM posts WHERE id=?', +req.params.id); A.audit(req.admin, 'blog_delete', req.params.id); res.json({ ok: true }); }));
 
 // ---------- customer feedback ----------
+const reviews = require('../services/reviews');
 r.get('/reviews', P('customers.read_pii'), h((req, res) => {
   const st = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : null;
   res.json({ counts: Object.fromEntries(db.all('SELECT status, COUNT(*) n FROM reviews GROUP BY status').map((x) => [x.status, x.n])),
-    rows: db.all("SELECT r.id, r.order_pid order_id, r.product_id, r.name, r.rating, r.body text, r.status, r.created_at, r.decided_by, COALESCE(p.name, r.product_id) product FROM reviews r LEFT JOIN products p ON p.id=r.product_id WHERE (? IS NULL OR r.status=?) ORDER BY r.status='pending' DESC, r.id DESC LIMIT 200", st, st) });
+    rows: db.all("SELECT r.id, r.order_pid order_id, r.product_id, r.name, r.rating, r.body text, r.status, r.created_at, r.decided_by, COALESCE(p.name, r.product_id) product FROM reviews r LEFT JOIN products p ON p.id=r.product_id WHERE (? IS NULL OR r.status=?) ORDER BY r.status='pending' DESC, r.id DESC LIMIT 200", st, st).map((x) => ({ ...x, photos: reviews.photosOf(x.id) })) });
+}));
+r.get('/reviews/photo/:name', P('customers.read_pii'), (req, res) => { const f = reviews.photoFile(req.params.name, true); if (!f) return res.status(404).json({ error: 'Not found' }); res.set('Cache-Control', 'private, no-store').type('webp').sendFile(f, { dotfiles: 'allow' }); });
+r.delete('/reviews/:id', P('inventory.manage'), h((req, res) => {
+  if (!reviews.remove(+req.params.id)) return res.status(404).json({ error: 'Feedback not found' });
+  A.audit(req.admin, 'review_deleted', String(+req.params.id)); res.json({ ok: true });
+}));
+r.delete('/reviews/:id/photo/:name', P('inventory.manage'), h((req, res) => {
+  if (!reviews.photosOf(+req.params.id).includes(req.params.name)) return res.status(404).json({ error: 'Picture not found' });
+  reviews.dropPhotos([req.params.name]); A.audit(req.admin, 'review_photo_deleted', String(+req.params.id)); res.json({ ok: true });
 }));
 r.put('/reviews/:id', P('inventory.manage'), h((req, res) => {
   const to = String(req.body?.status || ''); if (!['approved', 'rejected'].includes(to)) return res.status(400).json({ error: 'Unknown status' });

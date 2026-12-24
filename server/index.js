@@ -62,6 +62,7 @@ function mountStore(app) {
   app.use('/api/t/recording', cors([cfg.STORE_ORIGIN]), T.recordings);
   app.use('/api/t', cors([cfg.STORE_ORIGIN]), T.router);
   app.use('/api/store', cors([cfg.STORE_ORIGIN]), require('./routes/store'));
+  app.get('/review-photo/:name.webp', (req, res) => { const f = require('./services/reviews').photoFile(req.params.name); if (!f) return res.status(404).type('text').send('Not found'); res.set({ 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).sendFile(f, { dotfiles: 'allow' }); });
   app.get('/img/:id.svg', (req, res) => {
     const p = db.get('SELECT hue,name,brand FROM products WHERE id=?', req.params.id);
     res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(commerce.bottleSvg(p));

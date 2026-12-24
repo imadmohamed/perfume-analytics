@@ -66,6 +66,7 @@ r.get('/products/:id', h((req, res) => {
 const feedbackLimit = U.rateLimit({ windowMs: 15 * 60000, max: 60 });
 r.get('/feedback', feedbackLimit, h((req, res) => res.set('Cache-Control', 'no-store').json(reviews.form(req.query.t))));
 r.post('/feedback', feedbackLimit, h((req, res) => { reviews.submit(req.body || {}); res.json({ ok: true }); }));
+r.post('/feedback/photo', feedbackLimit, express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '10mb' }), h(async (req, res) => res.json({ ok: true, name: await reviews.addPhoto(req.query.t, req.query.product, req.body) })));
 r.get('/reviews/latest', h((req, res) => res.json({ reviews: reviews.latest(3) })));
 r.get('/recommendations', h((req, res) => {
   const exclude = String(req.query.exclude || '').split(',').filter(Boolean);

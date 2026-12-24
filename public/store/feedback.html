@@ -7,17 +7,46 @@ const thanks = () => { $('#view').innerHTML = '<div class="panel"><h1>Thank you<
 (async () => {
   let d; try { d = await api('/feedback?t=' + encodeURIComponent(t)); } catch (e) { $('#view').innerHTML = `<div class="panel"><h1>Feedback</h1><p>${esc(e.message)}</p><a class="btn" href="/">Back to the shop</a></div>`; return; }
   const items = d.items.filter((x) => !x.done); if (!items.length) return thanks();
-  $('#view').innerHTML = `<h1>How was your order?</h1><p>Tell us honestly, good or bad. Your name, stars and words may be shown in our shop.</p>
+  $('#view').innerHTML = `<h1>How was your order?</h1><p>Tell us honestly, good or bad. Your name, stars, words and pictures may be shown in our shop.</p>
     <form id="ff" novalidate>${items.map((x, n) => `<fieldset class="fb" data-id="${esc(x.product_id)}"><legend class="sr" style="position:absolute;clip-path:inset(50%)">${esc(x.name)}</legend><div class="it"><img src="${esc(x.image)}" alt=""><div><b>${esc(x.name)}</b><div class="muted">${esc(x.brand)}</div>
       <div class="pick" role="radiogroup" aria-label="Stars for ${esc(x.name)}">${[5, 4, 3, 2, 1].map((s) => `<input type="radio" name="s${n}" id="s${n}_${s}" value="${s}"><label for="s${n}_${s}" aria-label="${s} ${s === 1 ? 'star' : 'stars'}">★</label>`).join('')}</div></div></div>
-      <label class="f" for="c${n}">Your words (optional)</label><textarea class="t" id="c${n}" rows="4" maxlength="1000" data-pa-mask></textarea></fieldset>`).join('')}
+      <label class="f" for="c${n}">Your words (optional)</label><textarea class="t" id="c${n}" rows="4" maxlength="1000" data-pa-mask></textarea>
+      <div class="addpics" data-pics><label><input type="file" accept="image/*" multiple aria-label="Add pictures of ${esc(x.name)}">Add<br>pictures</label></div><p class="muted sans" style="font-size:14px;margin:8px 0 0">Up to 3 pictures of your perfume (optional). Please do not show faces or your address.</p></fieldset>`).join('')}
     <label class="f" for="nm">Name to show</label><input class="t" id="nm" maxlength="40" value="${esc(d.first_name)}" autocomplete="given-name" data-pa-mask><div id="fm" role="alert"></div>
     <p><button class="btn gold" type="submit">Send feedback</button></p></form>`;
-  $('#ff').addEventListener('change', () => { $('#fm').innerHTML = ''; });
+  // phones make very large pictures: shrink here first, so sending works on a slow connection
+  const shrink = async (file) => {
+    try {
+      const b = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+      c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+      return await new Promise((ok, no) => c.toBlob((x) => (x ? ok(x) : no()), 'image/jpeg', .86));
+    } catch { return file; }
+  };
+  const pics = new Map(); let sending = 0;
+  $$('.fb').forEach((f) => {
+    const box = $('[data-pics]', f), add = $('label', box), input = $('input', box), list = []; pics.set(f, list);
+    const show = () => { add.style.display = list.length >= 3 ? 'none' : ''; };
+    input.onchange = async () => {
+      const files = [...input.files]; input.value = ''; $('#fm').innerHTML = '';
+      if (files.length > 3 - list.length) $('#fm').innerHTML = '<p class="err">You can add up to 3 pictures</p>';
+      for (const file of files.slice(0, 3 - list.length)) {
+        const item = { name: null }, fig = document.createElement('figure'), url = URL.createObjectURL(file); list.push(item); fig.className = 'busy'; fig.innerHTML = `<img alt="" src="${url}"><button type="button" aria-label="Remove picture">×</button>`; box.insertBefore(fig, add); show();
+        const drop = () => { const i = list.indexOf(item); if (i >= 0) list.splice(i, 1); fig.remove(); URL.revokeObjectURL(url); show(); }; $('button', fig).onclick = drop;
+        sending++;
+        try {
+          const blob = await shrink(file), r = await fetch(`/api/store/feedback/photo?t=${encodeURIComponent(t)}&product=${encodeURIComponent(f.dataset.id)}`, { method: 'POST', headers: { 'content-type': blob.type || 'image/jpeg' }, body: blob }), j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error || 'This picture could not be sent'); item.name = j.name; fig.className = '';
+        } catch (er) { drop(); $('#fm').innerHTML = `<p class="err">${esc(er.message)}</p>`; }
+        sending--;
+      }
+    };
+  });
+  $('#ff').addEventListener('change', (e) => { if (e.target.type === 'file') return; $('#fm').innerHTML = ''; });
   $('#ff').onsubmit = async (e) => {
     e.preventDefault(); const say = (m) => { $('#fm').innerHTML = `<p class="err">${esc(m)}</p>`; };
-    const reviews = $$('.fb').map((f, n) => ({ product_id: f.dataset.id, rating: +($(`input[name=s${n}]:checked`)?.value || 0), text: $('textarea', f).value }));
-    const given = reviews.filter((r) => r.rating); if (!given.length || reviews.some((r) => !r.rating && r.text.trim())) return say('Please tap the stars first');
+    const reviews = $$('.fb').map((f, n) => ({ product_id: f.dataset.id, rating: +($(`input[name=s${n}]:checked`)?.value || 0), text: $('textarea', f).value, photos: pics.get(f).map((x) => x.name).filter(Boolean) }));
+    if (sending) return say('Please wait, your pictures are still being sent');
+    const given = reviews.filter((r) => r.rating); if (!given.length || reviews.some((r) => !r.rating && (r.text.trim() || r.photos.length))) return say('Please tap the stars first');
     const b = $('button', e.target); b.disabled = true;
     try { await api('/feedback', { method: 'POST', body: { t, name: $('#nm').value, reviews: given } }); thanks(); } catch (er) { b.disabled = false; say(er.message); }
   };
