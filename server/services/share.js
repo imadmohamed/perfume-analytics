@@ -80,7 +80,8 @@ function withTags(html, { title, tab, desc, image, url, type, price, currency, e
   for (const [k, v] of Object.entries(fill)) html = html.replace(`<!--${k}-->`, () => v);
   return html;
 }
-const postCard = (p) => `<a class="post" href="/blog/${esc(p.slug)}">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy" width="1200" height="630">` : ''}<b>${esc(p.title)}</b><span>${esc(p.description)}</span></a>`;
+const coverOf = (p) => (p.cover.startsWith('/brand/blog/') ? p.cover + '?v=dusk' : p.cover); // redrawn covers: a new address, so phones do not show the old ones
+const postCard = (p) => `<a class="post" href="/blog/${esc(p.slug)}">${p.cover ? `<img src="${esc(coverOf(p))}" alt="" loading="lazy" width="1200" height="630">` : ''}<b>${esc(p.title)}</b><span>${esc(p.description)}</span></a>`;
 // one article at a time; only the first picture is in the page, the others are fetched just before their turn (store.js bindBlog)
 const postRow = (list, head) => (list.length ? `<section class="posts-sec"><h2>${head}</h2><div class="bslide" role="group" aria-roledescription="carousel" aria-label="${head}">${list.map((p, i) => (i ? postCard(p).replace(' src="', ' data-src="') : postCard(p).replace('class="post"', 'class="post on"'))).join('')}</div>${list.length > 1 ? `<div class="bnav">${list.map((p, i) => `<button type="button" class="bdot${i ? '' : ' on'}" data-i="${i}" aria-label="Article ${i + 1} of ${list.length}"></button>`).join('')}</div>` : ''}</section>` : '');
 const money = (p) => `${p.currency} ${Number(p.price).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
@@ -133,10 +134,10 @@ function blogPage(missing) {
 }
 function postPage(slug, preview) {
   const p = preview || blog.find(slug); if (!p) return null;
-  const url = `${origin()}/blog/${p.slug}`, at = p.publish_at || Date.now(), image = p.cover ? abs(p.cover) : `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`;
+  const url = `${origin()}/blog/${p.slug}`, at = p.publish_at || Date.now(), image = p.cover ? abs(coverOf(p)) : `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`;
   const buy = blog.products(p).map(find).filter(Boolean).map((x) => `<a class="shopit" href="/product/${encodeURIComponent(x.id)}"><img src="${esc(x.image)}" alt="${esc(fullName(x))}" loading="lazy"><span><b>${esc(fullName(x))}</b>${esc(x.size_ml)} ml · ${esc(money(x))}<i>${x.in_stock ? 'See it in the shop' : 'Sold out for now'}</i></span></a>`).join('');
   const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: S.get('timezone') }).format(new Date(at));
-  return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(p.cover)}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${postRow(blog.live(3, p.id), 'Read next')}</main>`),
+  return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(coverOf(p))}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${postRow(blog.live(3, p.id), 'Read next')}</main>`),
     { title: p.title, desc: p.description, type: 'article', url, image, extra: ld({ '@type': 'BlogPosting', headline: p.title, description: p.description, image, datePublished: day(at), dateModified: day(Math.max(at, p.updated_at || at)), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Ceylon Dusk', url: origin() + '/' }, publisher: { '@type': 'Organization', name: 'Ceylon Dusk', logo: { '@type': 'ImageObject', url: LOGO() } } }) + crumbs(['Shop', '/'], ['Blog', '/blog'], [p.title, '/blog/' + p.slug]) });
 }
 // ---------- information pages (server/content/pages) ----------
