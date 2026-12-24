@@ -113,7 +113,7 @@ const segPills = (s) => (Array.isArray(s) ? s : String(s || '').split(',').filte
 const NAV = [
   ['Analytics', [['overview', 'Overview'], ['live', 'Live Visitors'], ['activity', 'Visitor Activity'], ['journey', 'Customer Journey'], ['funnel', 'Conversion Funnel'], ['sources', 'Traffic Sources'], ['campaigns', 'Campaign Performance']]],
   ['Behaviour', [['heatmaps', 'Heatmaps'], ['recordings', 'Session Recordings', 'recordings.view'], ['carts', 'Abandoned Carts'], ['products', 'Products & Stock']]],
-  ['CRM', [['orders', 'Orders', 'customers.read_pii'], ['reviews', 'Customer Feedback', 'customers.read_pii'], ['customers', 'Customer Profiles', 'customers.read_pii'], ['segments', 'Customer Segments'], ['marketing', 'Marketing Automation']]],
+  ['CRM', [['orders', 'Orders', 'customers.read_pii'], ['reviews', 'Customer Feedback', 'customers.read_pii'], ['customers', 'Customer Profiles', 'customers.read_pii'], ['segments', 'Customer Segments'], ['marketing', 'Marketing Automation'], ['blog', 'Blog', 'campaigns.manage']]],
   ['Configuration', [['integrations', 'Integrations', 'settings.manage'], ['privacy', 'Privacy & Data', 'privacy.manage'], ['settings', 'Settings', 'settings.manage'], ['users', 'Users & Roles', 'users.manage']]],
 ];
 function buildNav() {

@@ -4,6 +4,7 @@
 (function () {
   var seen; try { seen = sessionStorage.getItem('intro'); sessionStorage.setItem('intro', '1'); } catch (e) { return; }
   var is = function (q) { return matchMedia(q).matches; }, root = document.documentElement;
+  if (/bot|crawl|spider|lighthouse|preview|facebookexternalhit/i.test(navigator.userAgent)) return; // search engines should see the shop itself
   if (seen || !root.animate || !is('(max-width: 600px) and (orientation: portrait)') || is('(prefers-reduced-motion: reduce)')) return;
   var box = document.createElement('div'), css = document.createElement('style'), js = document.createElement('script'), left = false, slow;
   css.textContent = '#intro{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:radial-gradient(circle at 50% 46.6%,#1d5463 0,#174453 24%,#13343f 52%,#0f2830 82%) #0f2830}#intro.land{background:none}#intro.off{opacity:0;transition:opacity .25s;pointer-events:none}'

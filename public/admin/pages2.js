@@ -123,6 +123,34 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
   el.innerHTML = '<p class="muted">Loading…</p>'; try { await load(); } catch (e) { el.innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
 } };
 
+PAGES.blog = { title: 'Blog', render: async (el) => {
+  $('#filters').innerHTML = ''; const d = await api('/posts'), drafts = d.rows.filter((p) => p.status === 'draft').length;
+  const state = (p) => (p.live ? pill('live', 'g') : p.status === 'published' ? pill('goes live ' + fmt.dt(p.publish_at), 'b') : pill('draft, waiting for you', 'y'));
+  el.innerHTML = `<div class="toolbar"><button class="btn primary" id="bn">Write an article</button>${drafts ? `<button class="btn" id="ba">Approve all ${drafts} drafts, one per day</button>` : ''}<span class="sp"></span><a class="btn" href="/blog" target="_blank" rel="noopener">Open the blog</a></div>
+    <p class="muted">Read each draft before you approve it. An approved article goes live by itself on its date.</p><div id="bm"></div>
+    ${d.rows.length ? d.rows.map((p) => `<div class="card" style="margin-bottom:12px"><div class="toolbar" style="margin:0">${p.cover ? `<img src="${esc(p.cover)}" alt="" style="width:120px;height:63px;object-fit:cover">` : ''}<div style="flex:1;min-width:200px"><b>${esc(p.title)}</b><div class="muted">${fmt.n(p.words)} words · /blog/${esc(p.slug)}</div>${state(p)}</div>${p.live ? `<a class="btn sm" href="/blog/${esc(p.slug)}" target="_blank" rel="noopener">View</a>` : ''}<button class="btn sm" data-bp="${p.id}">Read and edit</button></div></div>`).join('') : empty('No articles yet.')}`;
+  const again = () => PAGES.blog.render(el), fail = (e, w = '#bm') => { $(w).innerHTML = `<div class="note err">${esc(e.message)}</div>`; };
+  const ba = $('#ba'); if (ba) ba.onclick = async () => { ba.disabled = true; try { await api('/posts/approve-all', { method: 'POST' }); again(); } catch (e) { ba.disabled = false; fail(e); } };
+  const edit = (p) => {
+    const loc = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''); let cover = p.cover || '';
+    openDrawer(`<h2>${p.id ? 'Edit article' : 'New article'}</h2><label style="display:block;font-weight:600;font-size:12px">Title<input id="pt" value="${esc(p.title || '')}" maxlength="120" style="width:100%"></label>
+      <label style="display:block;margin-top:10px;font-weight:600;font-size:12px">Short description for Google <span class="muted" id="pdc"></span><textarea id="pd" rows="2" maxlength="200" style="width:100%">${esc(p.description || '')}</textarea></label>
+      <label style="display:block;margin-top:10px;font-weight:600;font-size:12px">Article<textarea id="pb" rows="18" style="width:100%;font:14px/1.6 system-ui">${esc(p.body || '')}</textarea></label>
+      <p class="muted">## Heading · - list · 1. numbered list · **bold** · [link text](/product/9-pm)</p>
+      <div class="toolbar"><input type="file" id="pc" accept="image/jpeg,image/png,image/webp" style="display:none"><button class="btn" id="pcb" type="button">Cover picture</button><img id="pci" alt="" style="height:52px;${cover ? '' : 'display:none'}" src="${esc(cover)}"><span id="pcm"></span></div>
+      <div style="margin-top:10px"><b style="font-size:12px">Show these products under the article</b><br>${d.products.map((x) => `<label style="margin-right:14px"><input type="checkbox" data-pp="${esc(x.id)}" ${(p.products || []).includes(x.id) ? 'checked' : ''}> ${esc(x.brand)} ${esc(x.name)}</label>`).join('')}</div>
+      <div class="toolbar"><label>Web address /blog/<input id="ps" value="${esc(p.slug || '')}" placeholder="made from the title"></label><label>Go live on <input type="datetime-local" id="pa" value="${loc(p.publish_at)}"></label></div>
+      <div class="toolbar"><button class="btn primary" id="pp">${p.status === 'published' ? 'Save' : 'Approve and publish'}</button><button class="btn" id="psd">${p.status === 'published' ? 'Take offline (back to draft)' : 'Save draft'}</button><button class="btn" id="pv">Preview</button>${p.id ? '<button class="btn danger" id="px">Delete</button>' : ''}</div><div id="pm"></div><div id="pvb" style="font-size:16px;line-height:1.65"></div>`);
+    const cnt = () => { $('#pdc').textContent = `(${$('#pd').value.length} letters, best 110 to 155)`; }; cnt(); $('#pd').oninput = cnt;
+    $('#pcb').onclick = () => $('#pc').click();
+    $('#pc').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $('#pcm').textContent = 'Uploading…'; try { const r = await fetch('/api/admin/uploads', { method: 'POST', credentials: 'include', headers: { 'content-type': f.type, 'x-admin-csrf': '1' }, body: f }), j = await r.json(); if (!r.ok) throw new Error(j.error); cover = j.url; $('#pci').src = cover; $('#pci').style.display = ''; $('#pcm').textContent = ''; } catch (er) { $('#pcm').innerHTML = `<span class="err">${esc(er.message)}</span>`; } };
+    $('#pv').onclick = async () => { try { $('#pvb').innerHTML = '<hr>' + (await api('/posts/preview', { method: 'POST', body: { body: $('#pb').value } })).html; $('#pvb').scrollIntoView({ behavior: 'smooth' }); } catch (e) { fail(e, '#pm'); } };
+    const save = async (status) => { try { const t = $('#pa').value; await api('/posts' + (p.id ? '/' + p.id : ''), { method: p.id ? 'PUT' : 'POST', body: { title: $('#pt').value, description: $('#pd').value, body: $('#pb').value, slug: $('#ps').value, cover, products: $$('[data-pp]').filter((x) => x.checked).map((x) => x.dataset.pp), publish_at: t ? new Date(t).getTime() : null, status } }); $('#drawer').hidden = true; again(); } catch (e) { fail(e, '#pm'); } };
+    $('#pp').onclick = () => save('published'); $('#psd').onclick = () => save('draft');
+    const px = $('#px'); if (px) px.onclick = () => { $('#pm').innerHTML = '<div class="note"><b>Delete this article for good?</b> <button class="btn danger sm" id="py">Yes, delete</button></div>'; $('#py').onclick = async () => { try { await api('/posts/' + p.id, { method: 'DELETE' }); $('#drawer').hidden = true; again(); } catch (e) { fail(e, '#pm'); } }; };
+  };
+  $('#bn').onclick = () => edit({}); $$('[data-bp]').forEach((b) => (b.onclick = () => edit(d.rows.find((p) => p.id === +b.dataset.bp))));
+} };
 PAGES.reviews = { title: 'Customer Feedback', render: async (el) => {
   $('#filters').innerHTML = ''; const st = PAGES.reviews.st ?? 'pending', can = allowed('inventory.manage');
   const d = await api('/reviews' + (st ? '?status=' + st : '')); const c = d.counts, NAME = { pending: 'Waiting for you', approved: 'Shown in shop', rejected: 'Not shown' };

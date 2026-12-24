@@ -2,14 +2,14 @@
 <script>/* expose the product id to the analytics SDK before it starts */
 (function(){var id=location.pathname.split('/').pop();var m=document.createElement('meta');m.name='pa-product';m.content=id;document.head.appendChild(m);})();</script></head>
 <body>
-<main><div id="view" class="two" aria-live="polite"><p class="muted">Loading…</p></div><section id="revs" hidden style="margin-top:70px"><h2>What buyers say</h2><div class="revsum" id="revsum"></div><div class="revs" id="revlist"></div></section><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
+<main><div id="view" class="two" aria-live="polite"><!--VIEW--></div><!--POSTS--><section id="revs" hidden style="margin-top:70px"><h2>What buyers say</h2><div class="revsum" id="revsum"></div><div class="revs" id="revlist"></div></section><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
 <script src="/store.js"></script>
 <script>
 layout(); const pid = location.pathname.split('/').pop();
 (async () => {
   await loadWishlist(); bindCards(document.body); bindGallery(document.body);
   let r; try { r = await api('/products/' + encodeURIComponent(pid)); } catch { $('#view').innerHTML = '<p>Product not found. <a href="/">Back to shop</a></p>'; return; }
-  const p = r.product; document.title = p.name + ' · Ceylon Dusk';
+  const p = r.product;
   const pyr = (t, a) => !a.length ? '' : `<div><b>${t}</b>${a.map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>`;
   $('#view').innerHTML = `${gallery(p)}
    <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px"><a href="/?brand=${encodeURIComponent(p.brand)}" style="text-decoration:none" data-pa-id="brand-link">${esc(p.brand)}</a> · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>

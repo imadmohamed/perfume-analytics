@@ -13,6 +13,7 @@ const jobs = require('./jobs');
 
 commerce.seedProducts();
 commerce.fixPictureLinks();
+require('./services/blog').seed();
 automation.seedTemplates();
 require('./db').run("UPDATE outbox SET status='failed', error='The server restarted while sending. It may or may not have arrived.' WHERE status='sending'");
 A.ensureOwner();
@@ -71,7 +72,11 @@ function mountStore(app) {
   app.use('/uploads', express.static(path.join(cfg.DATA_DIR, 'uploads'), { maxAge: '7d', index: false, dotfiles: 'deny', setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'" }) }));
   app.use('/vendor', express.static(path.join(PUB, 'vendor'), { maxAge: '7d' }));
   const share = require('./services/share');
-  app.get('/product/:id', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.productPage(req.params.id)));
+  app.get('/product/:id', (req, res) => res.set('Cache-Control', 'no-cache').type('html').status(share.exists(req.params.id) ? 200 : 404).send(share.productPage(req.params.id)));
+  app.get('/blog', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.blogPage()));
+  app.get('/blog/:slug', (req, res) => { const html = share.postPage(req.params.slug); res.set('Cache-Control', 'no-cache').type('html').status(html ? 200 : 404).send(html || share.blogPage(true)); });
+  app.get('/robots.txt', (req, res) => res.type('text').send(share.robots()));
+  app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(share.sitemap()));
   app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.homePage()));
   app.get('/share/:id.jpg', (req, res, next) => { share.jpeg(req.params.id).then((f) => res.set('Cache-Control', 'public, max-age=86400').type('jpg').sendFile(f, { dotfiles: 'allow' })).catch(next); });
   app.get('/order/:id', (req, res) => res.sendFile(path.join(PUB, 'store', 'order.html')));

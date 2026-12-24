@@ -305,6 +305,16 @@ r.post('/orders/:pid/resend-mail', P('inventory.manage'), h(async (req, res) => 
   db.run("UPDATE outbox SET status='queued', error=NULL, scheduled_at=0 WHERE id=?", m.id);
   await automation.processOutbox(30); A.audit(req.admin, 'resend_order_mail', req.params.pid); res.json(find());
 }));
+// ---------- blog ----------
+const blog = require('../services/blog');
+const postOut = (p) => ({ ...p, products: blog.products(p), live: p.status === 'published' && p.publish_at <= Date.now(), words: p.body.split(/\s+/).length });
+r.get('/posts', P('campaigns.manage'), h((req, res) => res.json({ rows: db.all('SELECT * FROM posts ORDER BY status DESC, COALESCE(publish_at, 9e15) DESC, id').map(postOut), products: db.all('SELECT id, name, brand FROM products WHERE active=1 ORDER BY name') })));
+r.post('/posts/approve-all', P('campaigns.manage'), h((req, res) => { const n = blog.approveAll(); A.audit(req.admin, 'blog_approve_all', null, { n }); res.json({ ok: true, approved: n }); }));
+r.post('/posts/preview', P('campaigns.manage'), h((req, res) => res.json({ html: blog.render(String(req.body?.body || '').slice(0, 40000), () => true) })));
+r.post('/posts', P('campaigns.manage'), h((req, res) => { const id = blog.save(0, req.body || {}); A.audit(req.admin, 'blog_create', String(id)); res.json({ ok: true, id }); }));
+r.put('/posts/:id', P('campaigns.manage'), h((req, res) => { blog.save(+req.params.id, req.body || {}); A.audit(req.admin, 'blog_edit', req.params.id); res.json({ ok: true }); }));
+r.delete('/posts/:id', P('campaigns.manage'), h((req, res) => { db.run('DELETE FROM posts WHERE id=?', +req.params.id); A.audit(req.admin, 'blog_delete', req.params.id); res.json({ ok: true }); }));
+
 // ---------- customer feedback ----------
 r.get('/reviews', P('customers.read_pii'), h((req, res) => {
   const st = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : null;

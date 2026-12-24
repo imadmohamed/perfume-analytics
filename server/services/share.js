@@ -8,6 +8,8 @@ const cfg = require('../config');
 const db = require('../db');
 const commerce = require('./commerce');
 const { origin } = require('./automation');
+const blog = require('./blog');
+const S = require('./settings');
 
 const PUB = path.join(__dirname, '..', '..', 'public');
 const SHOP_CARD = path.join(PUB, 'brand', 'link-card.png'); // a new file name makes the apps fetch the new picture
@@ -46,18 +48,64 @@ async function jpeg(id) { // -> path of the JPEG
 }
 
 const pages = {}; const page = (f) => (pages[f] ??= fs.readFileSync(path.join(PUB, 'store', f), 'utf8'));
-function withTags(html, { title, desc, image, url, type, price, currency }) {
+const abs = (u) => (/^https:/.test(u) ? u : origin() + u);
+const ld = (o) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', ...o }).replace(/</g, '\\u003c')}</script>`;
+const crumbs = (...list) => ld({ '@type': 'BreadcrumbList', itemListElement: list.map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin() + u })) });
+const LOGO = () => origin() + '/brand/app-icon.png';
+// tab: the title search engines show (title is what chat apps show in a preview). fill: text placed in the page before any script runs.
+function withTags(html, { title, tab, desc, image, url, type, price, currency, extra = '', fill = {} }) {
   const m = (k, v, a = 'property') => (v === undefined ? '' : `<meta ${a}="${k}" content="${esc(v)}">`);
-  const tags = m('description', desc, 'name') + m('og:site_name', 'Ceylon Dusk') + m('og:type', type) + m('og:title', title) + m('og:description', desc) + m('og:url', url) + m('og:image', image) + m('og:image:alt', title)
-    + m('product:price:amount', price) + m('product:price:currency', currency) + m('twitter:card', 'summary_large_image', 'name') + m('twitter:title', title, 'name') + m('twitter:description', desc, 'name') + m('twitter:image', image, 'name');
-  return html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(title)} · Ceylon Dusk</title>${tags}`);
+  const tags = m('description', desc, 'name') + `<link rel="canonical" href="${esc(url)}">` + m('google-site-verification', process.env.GOOGLE_SITE_VERIFICATION || undefined, 'name') + m('og:site_name', 'Ceylon Dusk') + m('og:type', type) + m('og:title', title) + m('og:description', desc) + m('og:url', url) + m('og:image', image) + m('og:image:alt', title)
+    + m('product:price:amount', price) + m('product:price:currency', currency) + m('twitter:card', 'summary_large_image', 'name') + m('twitter:title', title, 'name') + m('twitter:description', desc, 'name') + m('twitter:image', image, 'name') + extra;
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(tab || title + ' · Ceylon Dusk')}</title>${tags}`);
+  for (const [k, v] of Object.entries(fill)) html = html.replace(`<!--${k}-->`, () => v);
+  return html;
 }
+const postCard = (p) => `<a class="post" href="/blog/${esc(p.slug)}">${p.cover ? `<img src="${esc(p.cover)}" alt="" loading="lazy" width="1200" height="630">` : ''}<b>${esc(p.title)}</b><span>${esc(p.description)}</span></a>`;
+const postRow = (list, head) => (list.length ? `<section class="posts-sec"><h2>${head}</h2><div class="posts">${list.map(postCard).join('')}</div></section>` : '');
+const money = (p) => `${p.currency} ${Number(p.price).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const fullName = (p) => (p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.brand} ${p.name}`);
+const exists = (id) => !!find(id);
+
 function productPage(id) {
   const p = find(id); if (!p) return page('product.html');
-  const price = `${p.currency} ${Number(p.price).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-  const about = String(p.description || '').replace(/\s+/g, ' ').trim();
-  return withTags(page('product.html'), { title: p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.name} by ${p.brand}`, type: 'product', price: p.price, currency: p.currency, image: imageFor(p), url: `${origin()}/product/${encodeURIComponent(p.id)}`,
-    desc: [price, `${p.size_ml} ml`, p.in_stock ? '' : 'Sold out'].filter(Boolean).join(' · ') + (about ? `. ${about.length > 140 ? about.slice(0, 139).trimEnd() + '…' : about}` : '') });
+  const price = money(p), about = String(p.description || '').replace(/\s+/g, ' ').trim(), url = `${origin()}/product/${encodeURIComponent(p.id)}`, rv = require('./reviews').forProduct(p.id);
+  const photos = p.images.filter((u) => !u.startsWith('/img/')).map(abs);
+  const data = ld({ '@type': 'Product', name: `${fullName(p)} ${p.size_ml} ml`, description: about || undefined, image: photos.length ? photos : undefined, sku: p.sku || undefined, brand: { '@type': 'Brand', name: p.brand },
+    offers: { '@type': 'Offer', url, price: p.price, priceCurrency: p.currency, itemCondition: 'https://schema.org/NewCondition', availability: 'https://schema.org/' + (p.in_stock ? 'InStock' : 'OutOfStock'), seller: { '@type': 'Organization', name: 'Ceylon Dusk' } },
+    ...(rv.count ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: rv.average, reviewCount: rv.count }, review: rv.list.slice(0, 5).map((r) => ({ '@type': 'Review', author: { '@type': 'Person', name: r.name }, datePublished: new Date(r.date).toISOString().slice(0, 10), reviewRating: { '@type': 'Rating', ratingValue: r.rating }, reviewBody: r.text || undefined })) } : {}) });
+  const notes = [['Top', p.notes.top], ['Heart', p.notes.heart], ['Base', p.notes.base]].filter((n) => n[1].length).map(([t, a]) => `<p>${t} notes: ${a.map(esc).join(', ')}</p>`).join('');
+  return withTags(page('product.html'), { title: p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.name} by ${p.brand}`, tab: `${fullName(p)} ${p.size_ml} ml price in Sri Lanka · Ceylon Dusk`, type: 'product', price: p.price, currency: p.currency, image: imageFor(p), url,
+    desc: [price, `${p.size_ml} ml`, p.in_stock ? '' : 'Sold out'].filter(Boolean).join(' · ') + (about ? `. ${about.length > 140 ? about.slice(0, 139).trimEnd() + '…' : about}` : ''),
+    extra: data + crumbs(['Shop', '/'], [p.name, `/product/${encodeURIComponent(p.id)}`]),
+    fill: { VIEW: `<div><h1>${esc(p.name)}</h1><p>${esc(p.brand)} · ${esc(p.size_ml)} ml · ${esc(price)}</p><p>${esc(about)}</p>${notes}</div>`, POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
 }
-const homePage = () => withTags(page('index.html'), { title: 'Perfumes', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, desc: 'Where Arabian scents meet Sri Lankan cinnamon. Perfumes delivered across Sri Lanka.' });
-module.exports = { productPage, homePage, jpeg };
+function homePage() {
+  const list = db.all('SELECT * FROM products WHERE active=1 ORDER BY name LIMIT 60').map(commerce.product), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
+  return withTags(page('index.html'), { title: 'Perfumes', tab: 'Arabian Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, desc,
+    extra: ld({ '@type': 'OnlineStore', name: 'Ceylon Dusk', url: origin() + '/', logo: LOGO(), slogan: 'Where Arabian scents meet Sri Lankan cinnamon', areaServed: 'LK', ...(cfg.SMTP_USER ? { email: cfg.SMTP_USER } : {}) }) + ld({ '@type': 'WebSite', name: 'Ceylon Dusk', url: origin() + '/' }),
+    fill: { GRID: list.map((p) => `<article><a href="/product/${encodeURIComponent(p.id)}">${esc(fullName(p))}</a> ${esc(money(p))}</article>`).join(''), POSTS: postRow(blog.live(3), 'From our blog') } });
+}
+// ---------- blog ----------
+const shell = (main) => page('order.html').replace(/<title>[\s\S]*?<\/title>/, '<title></title>').replace(/<meta name="pa-path"[^>]*>/, '').replace(/<body>[\s\S]*/, () => `<body>${main}\n<script src="/store.js"></script><script>layout();</script><script src="/tracker.js" defer></script></body></html>`);
+const day = (ms) => new Date(ms).toISOString();
+function blogPage(missing) {
+  const list = blog.live();
+  return withTags(shell(`<main><h1>${missing ? 'This article is not here' : 'Perfume guides'}</h1><p class="lead">${missing ? 'It may have moved. Here is what you can read.' : 'Plain answers about choosing, wearing and keeping perfume in Sri Lanka.'}</p>${list.length ? `<div class="posts">${list.map(postCard).join('')}</div>` : '<p class="muted">Our first article is coming soon.</p>'}</main>`),
+    { title: 'Perfume guides', tab: 'Perfume guides for Sri Lanka · Ceylon Dusk', desc: 'Plain answers about choosing, wearing and keeping perfume in Sri Lanka: strength, lasting longer in the heat, checking originals and more.', type: 'website', url: origin() + '/blog', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, extra: missing || !list.length ? '<meta name="robots" content="noindex">' : crumbs(['Shop', '/'], ['Blog', '/blog']) });
+}
+function postPage(slug, preview) {
+  const p = preview || blog.find(slug); if (!p) return null;
+  const url = `${origin()}/blog/${p.slug}`, at = p.publish_at || Date.now(), image = p.cover ? abs(p.cover) : `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`;
+  const buy = blog.products(p).map(find).filter(Boolean).map((x) => `<a class="shopit" href="/product/${encodeURIComponent(x.id)}"><img src="${esc(x.image)}" alt="${esc(fullName(x))}" loading="lazy"><span><b>${esc(fullName(x))}</b>${esc(x.size_ml)} ml · ${esc(money(x))}<i>${x.in_stock ? 'See it in the shop' : 'Sold out for now'}</i></span></a>`).join('');
+  const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: S.get('timezone') }).format(new Date(at));
+  return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(p.cover)}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${postRow(blog.live(3, p.id), 'Read next')}</main>`),
+    { title: p.title, desc: p.description, type: 'article', url, image, extra: ld({ '@type': 'BlogPosting', headline: p.title, description: p.description, image, datePublished: day(at), dateModified: day(Math.max(at, p.updated_at || at)), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Ceylon Dusk', url: origin() + '/' }, publisher: { '@type': 'Organization', name: 'Ceylon Dusk', logo: { '@type': 'ImageObject', url: LOGO() } } }) + crumbs(['Shop', '/'], ['Blog', '/blog'], [p.title, '/blog/' + p.slug]) });
+}
+const robots = () => `User-agent: *\n${['/checkout', '/cart', '/account', '/order/', '/wishlist', '/feedback'].map((x) => 'Disallow: ' + x).join('\n')}\n\nSitemap: ${origin()}/sitemap.xml\n`;
+function sitemap() {
+  const u = (loc, mod, pics = []) => `<url><loc>${esc(origin() + loc)}</loc>${mod ? `<lastmod>${day(mod)}</lastmod>` : ''}${pics.map((i) => `<image:image><image:loc>${esc(abs(i))}</image:loc></image:image>`).join('')}</url>`;
+  const posts = blog.live(5000);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${u('/')}${db.all('SELECT * FROM products WHERE active=1').map(commerce.product).map((p) => u('/product/' + encodeURIComponent(p.id), 0, p.images.filter((x) => !x.startsWith('/img/')))).join('')}${posts.length ? u('/blog', posts[0].publish_at) : ''}${posts.map((p) => u('/blog/' + p.slug, Math.max(p.publish_at, p.updated_at || 0), p.cover ? [p.cover] : [])).join('')}</urlset>`;
+}
+module.exports = { exists, productPage, homePage, jpeg, blogPage, postPage, robots, sitemap };
