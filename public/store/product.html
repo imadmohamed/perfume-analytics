@@ -3,24 +3,24 @@
 (function(){var id=location.pathname.split('/').pop();var m=document.createElement('meta');m.name='pa-product';m.content=id;document.head.appendChild(m);})();</script></head>
 <body>
 <main><div id="view" class="two" aria-live="polite"><!--VIEW--></div><!--POSTS--><section id="revs" hidden style="margin-top:70px"><h2>What buyers say</h2><div class="revsum" id="revsum"></div><div class="revs" id="revlist"></div></section><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
-<script src="/store.js"></script>
+<script src="/store.js"></script><script src="/notes.js"></script>
 <script>
 layout(); const pid = location.pathname.split('/').pop();
 (async () => {
   await loadWishlist(); bindCards(document.body); bindGallery(document.body);
   let r; try { r = await api('/products/' + encodeURIComponent(pid)); } catch { $('#view').innerHTML = '<p>Product not found. <a href="/">Back to shop</a></p>'; return; }
   const p = r.product;
-  const pyr = (t, a) => !a.length ? '' : `<div><b>${t}</b>${a.map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>`;
   $('#view').innerHTML = `${gallery(p)}
    <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px"><a href="/?brand=${encodeURIComponent(p.brand)}" style="text-decoration:none" data-pa-id="brand-link">${esc(p.brand)}</a> · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>
    <p><span class="tag">${esc(p.family)} family</span><span class="tag">${esc(p.size_ml)} ml</span>${p.preorder ? '<span class="tag">Pre-order</span>' : p.in_stock ? (p.stock < 10 ? `<span class="tag">Only ${p.stock} left</span>` : '') : '<span class="tag out">Sold out</span>'}</p>
-   <p>${esc(p.description)}</p>${p.notes.top.length + p.notes.heart.length + p.notes.base.length ? `<div class="pyr">${pyr('Top', p.notes.top)}${pyr('Heart', p.notes.heart)}${pyr('Base', p.notes.base)}</div>` : ''}
-   <p style="font:400 18px var(--mono);letter-spacing:.06em;margin:22px 0">${money(p.price, p.currency)}</p>
+   <p style="font:400 18px var(--mono);letter-spacing:.06em;margin:14px 0 18px">${money(p.price, p.currency)}</p>
+   <p>${esc(p.description)}</p>
    ${p.preorder ? `<div class="panel wait"><b>Delivery takes 10 to 15 days</b><br>We get this perfume for you after you pay. Card payment only, no cash on delivery.</div>` : ''}
    ${p.preorder && !p.in_stock ? '<div class="panel"><b>Pre-orders open soon</b><p class="muted sans" style="margin:6px 0 0">We are getting card payment ready. Please check back in a few days.</p></div>' : p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn gold" data-act="add" data-pa-id="add-main" style="flex:1">${p.preorder ? 'Pre-order now' : 'Add to bag'}</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">${wished.has(p.id) ? '♥ Saved' : '♡ Wishlist'}</button></div>`
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
+   ${noteRows(p.notes)}
    </div>`;
-  settled();
+  bindNotes(); settled();
   if (r.reviews.count) { $('#revs').hidden = false; $('#revsum').innerHTML = `${stars(r.reviews.average)} <b>${r.reviews.average} out of 5</b> <span class="muted">${r.reviews.count} ${r.reviews.count === 1 ? 'buyer' : 'buyers'}</span>`; $('#revlist').innerHTML = r.reviews.list.map(reviewCard).join(''); }
   PA && PA.onReady(() => PA.viewItem(r.event));
   const wb = $('[data-act=wish]'); if (wb) wb.addEventListener('click', () => setTimeout(() => wb.textContent = wished.has(p.id) ? '♥ Saved' : '♡ Wishlist', 400));
