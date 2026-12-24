@@ -8,6 +8,8 @@ const buy = (c, pm) => c.post('/api/store/checkout/complete', { name: 'Pre Buyer
 
 test('pre-order: own page, card only, no stock used, never mixed, 10 to 15 days told everywhere', async () => {
   const owner = await H.admin(), c = new Client(), add = (id, qty = 1) => c.post('/api/store/cart/items', { product_id: id, qty });
+  const L = require('../server/services/commerce').addListed, has = () => db.get("SELECT price FROM products WHERE id='oud-wood'"); assert.equal(has().price, 96700); assert.match((await c.get('/preorder')).text, /Tom Ford Oud Wood/);
+  await owner.put('/api/admin/products/oud-wood', { price: 95000 }); L(); assert.equal(has().price, 95000, 'edits stay'); await owner.del('/api/admin/products/oud-wood'); L(); assert.equal(has(), undefined, 'deleted stays deleted');
   assert.match((await c.get('/preorder')).text, /coming soon[\s\S]*/); assert.match((await c.get('/preorder')).text, /noindex/);
   const id = (await owner.post('/api/admin/products', { name: 'Far Away Oud', brand: 'X', price: 9000, stock: 0, preorder: true })).json.id;
   const ids = async (q) => (await c.get('/api/store/products' + q)).json.products.map((p) => p.id);
