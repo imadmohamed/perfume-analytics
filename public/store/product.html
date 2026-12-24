@@ -1,29 +1,19 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Perfume · Ceylon Dusk</title><link rel="icon" type="image/svg+xml" href="/brand/icon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/brand/icon.png"><link rel="apple-touch-icon" href="/brand/app-icon.png"><meta name="theme-color" content="#EB0474"><link rel="stylesheet" href="/style.css"><script src="/intro.js"></script><script>document.documentElement.classList.add('settling');setTimeout(function(){document.documentElement.classList.remove('settling')},8000)</script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Perfume · Ceylon Dusk</title><link rel="icon" type="image/svg+xml" href="/brand/icon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/brand/icon.png"><link rel="apple-touch-icon" href="/brand/app-icon.png"><meta name="theme-color" content="#EB0474"><link rel="stylesheet" href="/style.css"><script src="/intro.js"></script>
 <script>/* expose the product id to the analytics SDK before it starts */
 (function(){var id=location.pathname.split('/').pop();var m=document.createElement('meta');m.name='pa-product';m.content=id;document.head.appendChild(m);})();</script></head>
 <body>
 <main><div id="view" class="two" aria-live="polite"><!--VIEW--></div><!--POSTS--><section id="revs" hidden style="margin-top:70px"><h2>What buyers say</h2><div class="revsum" id="revsum"></div><div class="revs" id="revlist"></div></section><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
-<script src="/store.js"></script><script src="/notes.js"></script>
+<script src="/store.js"></script>
 <script>
-layout(); const pid = location.pathname.split('/').pop();
+layout(); bindCards(document.body); bindGallery(document.body); bindNotes(); // the page came complete from the server
 (async () => {
-  await loadWishlist(); bindCards(document.body); bindGallery(document.body);
-  let r; try { r = await api('/products/' + encodeURIComponent(pid)); } catch { $('#view').innerHTML = '<p>Product not found. <a href="/">Back to shop</a></p>'; return; }
-  const p = r.product;
-  $('#view').innerHTML = `${gallery(p)}
-   <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px"><a href="/?brand=${encodeURIComponent(p.brand)}" style="text-decoration:none" data-pa-id="brand-link">${esc(p.brand)}</a> · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>
-   <p><span class="tag">${esc(p.family)} family</span><span class="tag">${esc(p.size_ml)} ml</span>${p.preorder ? '<span class="tag">Pre-order</span>' : p.in_stock ? (p.stock < 10 ? `<span class="tag">Only ${p.stock} left</span>` : '') : '<span class="tag out">Sold out</span>'}</p>
-   <p style="font:400 18px var(--mono);letter-spacing:.06em;margin:14px 0 18px">${money(p.price, p.currency)}</p>
-   <p>${esc(p.description)}</p>
-   ${p.preorder ? `<div class="panel wait"><b>Delivery takes 10 to 15 days</b><br>We get this perfume for you after you pay. Card payment only, no cash on delivery.</div>` : ''}
-   ${p.preorder && !p.in_stock ? '<div class="panel"><b>Pre-orders open soon</b><p class="muted sans" style="margin:6px 0 0">We are getting card payment ready. Please check back in a few days.</p></div>' : p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn gold" data-act="add" data-pa-id="add-main" style="flex:1">${p.preorder ? 'Pre-order now' : 'Add to bag'}</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">${wished.has(p.id) ? '♥ Saved' : '♡ Wishlist'}</button></div>`
-     : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
-   ${noteRows(p.notes)}
-   </div>`;
-  bindNotes(); settled();
+  const box = $('#view [data-pid]'); if (!box) return;
+  const wb = $('[data-act=wish]', box), label = () => { if (wb) wb.textContent = wished.has(box.dataset.pid) ? '♥ Saved' : '♡ Wishlist'; };
+  if (wb) wb.addEventListener('click', () => setTimeout(label, 400));
+  loadWishlist().then(label);
+  const r = await api('/products/' + encodeURIComponent(box.dataset.pid)), p = r.product;
   if (r.reviews.count) { $('#revs').hidden = false; $('#revsum').innerHTML = `${stars(r.reviews.average)} <b>${r.reviews.average} out of 5</b> <span class="muted">${r.reviews.count} ${r.reviews.count === 1 ? 'buyer' : 'buyers'}</span>`; $('#revlist').innerHTML = r.reviews.list.map(reviewCard).join(''); }
   PA && PA.onReady(() => PA.viewItem(r.event));
-  const wb = $('[data-act=wish]'); if (wb) wb.addEventListener('click', () => setTimeout(() => wb.textContent = wished.has(p.id) ? '♥ Saved' : '♡ Wishlist', 400));
   const nb = $('#nbtn'); if (nb) nb.onclick = async () => { try { await api('/back-in-stock', { method: 'POST', body: { product_id: p.id, email: $('#nem').value } }); $('#nmsg').innerHTML = '<p class="okmsg">Done. We will email you once when it is available.</p>'; } catch (e) { $('#nmsg').innerHTML = `<p class="err">${esc(e.message)}</p>`; } };
   const all = (await api('/products?family=' + encodeURIComponent(p.family))).products.filter((x) => x.id !== p.id).slice(0, 4);
   if (all.length) { $('#more').hidden = false; $('#similar').innerHTML = all.map(card).join(''); }

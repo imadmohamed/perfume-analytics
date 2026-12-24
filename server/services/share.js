@@ -9,6 +9,7 @@ const db = require('../db');
 const commerce = require('./commerce');
 const { origin } = require('./automation');
 const blog = require('./blog');
+const productView = require('./productView');
 const S = require('./settings');
 
 const PUB = path.join(__dirname, '..', '..', 'public');
@@ -75,17 +76,16 @@ const byName = (a, b) => a.name.localeCompare(b.name);
 const TILE = '<div class="introtile" role="note" aria-label="Where Arabian scents meet Sri Lankan cinnamon."><span class="glow" aria-hidden="true">Where Arabian scents meet Sri Lankan cinnamon.</span></div>';
 
 function productPage(id) {
-  const p = find(id); if (!p) return page('product.html');
+  const p = find(id); if (!p) return page('product.html').replace('<!--VIEW-->', '<p>Product not found. <a href="/">Back to shop</a></p>');
   const price = money(p), about = String(p.description || '').replace(/\s+/g, ' ').trim(), url = `${origin()}/product/${encodeURIComponent(p.id)}`, rv = require('./reviews').forProduct(p.id);
   const photos = p.images.filter((u) => !u.startsWith('/img/')).map(abs);
   const data = ld({ '@type': 'Product', name: `${fullName(p)} ${p.size_ml} ml`, description: about || undefined, image: photos.length ? photos : undefined, sku: p.sku || undefined, brand: { '@type': 'Brand', name: p.brand },
     offers: { '@type': 'Offer', url, price: p.price, priceCurrency: p.currency, itemCondition: 'https://schema.org/NewCondition', availability: 'https://schema.org/' + (!p.in_stock ? 'OutOfStock' : p.preorder ? 'PreOrder' : 'InStock'), seller: { '@type': 'Organization', name: 'Ceylon Dusk' } },
     ...(rv.count ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: rv.average, reviewCount: rv.count }, review: rv.list.slice(0, 5).map((r) => ({ '@type': 'Review', author: { '@type': 'Person', name: r.name }, datePublished: new Date(r.date).toISOString().slice(0, 10), reviewRating: { '@type': 'Rating', ratingValue: r.rating }, reviewBody: r.text || undefined })) } : {}) });
-  const notes = [['Top', p.notes.top], ['Heart', p.notes.heart], ['Base', p.notes.base]].filter((n) => n[1].length).map(([t, a]) => `<p>${t} notes: ${a.map(esc).join(', ')}</p>`).join('');
   return withTags(page('product.html'), { title: p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.name} by ${p.brand}`, tab: `${fullName(p)} ${p.size_ml} ml price in Sri Lanka · Ceylon Dusk`, type: 'product', price: p.price, currency: p.currency, image: imageFor(p), url,
     desc: [price, `${p.size_ml} ml`, p.preorder ? `Pre-order, ${commerce.PREORDER.text}` : p.in_stock ? '' : 'Sold out'].filter(Boolean).join(' · ') + (about ? `. ${about.length > 140 ? about.slice(0, 139).trimEnd() + '…' : about}` : ''),
     extra: data + crumbs(['Shop', '/'], [p.name, `/product/${encodeURIComponent(p.id)}`]),
-    fill: { VIEW: `<div><h1>${esc(p.name)}</h1><p>${esc(p.brand)} · ${esc(p.size_ml)} ml · ${esc(price)}${p.preorder ? ` · Pre-order, delivery in ${commerce.PREORDER.text}, card payment only` : ''}</p><p>${esc(about)}</p>${notes}</div>`, POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
+    fill: { VIEW: productView.view(p, commerce.PREORDER.text), POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
 }
 function homePage() {
   const list = db.all('SELECT * FROM products WHERE active=1').map(commerce.product).sort(byName), cards = list.map(card), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
@@ -100,7 +100,7 @@ function preorderPage() {
   const main = `<main><h1>Pre-order</h1><p class="lead">Perfumes we do not keep in stock. You pay by card, we get the bottle for you, and it reaches you in ${t}.</p>
 ${open || !list.length ? '' : '<p class="panel wait"><b>Pre-orders open soon.</b> We are getting card payment ready.</p>'}
 <div class="grid" id="grid">${list.map(card).join('')}</div>${list.length ? '' : '<p class="panel">The first pre-order perfumes are coming soon. <a href="/">See what is in stock now</a></p>'}</main>`;
-  const js = "layout();(async()=>{await loadWishlist();bindCards(document.body);markWished()})();";
+  const js = "layout();(async()=>{bindCards(document.body);await loadWishlist();markWished()})();";
   return withTags(shell(main).replace('layout();', () => js), { title: 'Pre-order perfumes', tab: 'Pre-order Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/preorder', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`,
     desc: `Pre-order Arabian perfumes in Sri Lanka. Pay by card and get your bottle delivered in ${t}.`, extra: list.length ? crumbs(['Shop', '/'], ['Pre-order', '/preorder']) : '<meta name="robots" content="noindex">' });
 }

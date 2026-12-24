@@ -59,11 +59,8 @@ setInterval(() => {
   if (REDUCED || document.hidden) return;
   $$('[data-slides]').forEach((el) => { if (el._paused || el.matches(':hover') || el.contains(document.activeElement)) return; slideStep(el, 1); });
 }, 3000);
-function gallery(p) {
-  const n = picsOf(p).length;
-  return `<div class="pimg gal" ${n > 1 ? 'data-slides' : ''} aria-roledescription="carousel" aria-label="${esc(p.name)} pictures">${imgTags(p)}
-    ${n > 1 ? `<button class="gnav prev" aria-label="Previous picture">‹</button><button class="gnav next" aria-label="Next picture">›</button><button class="gpause" aria-label="Pause slideshow">Ⅱ</button><div class="dots">${picsOf(p).map((_, i) => `<i data-i="${i}" class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>`;
-}
+// a soft fade on the side where more notes are waiting
+function bindNotes() { $$('.nscroll').forEach((e) => { const f = () => { const r = e.scrollWidth - e.clientWidth; e.parentNode.classList.toggle('more', e.scrollLeft < r - 4); e.parentNode.classList.toggle('back', e.scrollLeft > 4); }; e.addEventListener('scroll', f, { passive: true }); addEventListener('resize', f); f(); }); }
 function bindGallery(root = document) {
   root.addEventListener('click', (e) => {
     const g = e.target.closest('.gal'); if (!g) return;

@@ -158,3 +158,5 @@ html.settling .posts-sec{display:none}
 .nrow::after{right:0;border-radius:0 13px 13px 0;background:linear-gradient(90deg,rgba(255,255,255,0),#fff)}.nrow::before{left:0;border-radius:13px 0 0 13px;background:linear-gradient(270deg,rgba(255,255,255,0),#fff)}
 .nrow.more::after,.nrow.back::before{opacity:1}
 @media(min-width:821px){.nscroll{display:grid;grid-template-columns:1fr 1fr;padding:12px 0 6px}.nt,.nt+.nt{border-left:0;padding:4px 14px;white-space:normal}.nt img{width:64px;height:64px}}
+/* room for the header, which a script adds: the page below it must not jump */
+body:not(:has(>header.top)){padding-top:74px}@media(max-width:820px){body:not(:has(>header.top)){padding-top:52px}}
