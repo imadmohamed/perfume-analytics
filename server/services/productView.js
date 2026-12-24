@@ -24,7 +24,7 @@ const noteRows = (n) => (n.top.length + n.heart.length + n.base.length ? `<div c
 
 function gallery(p) {
   const many = p.images.length > 1;
-  return `<div class="pimg gal" ${many ? 'data-slides' : ''} role="group" aria-roledescription="carousel" aria-label="${esc(p.name)} pictures">${p.images.map((u, i) => `<img ${i ? 'loading="lazy"' : 'fetchpriority="high"'} class="${i ? '' : 'on'}" src="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('')}
+  return `<div class="pimg gal" ${many ? 'data-slides' : ''} role="group" aria-roledescription="carousel" aria-label="${esc(p.name)} pictures">${p.images.map((u, i) => `<img ${i ? '' : 'fetchpriority="high"'} class="${i ? '' : 'on'}" ${i ? 'data-src' : 'src'}="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('')}
     ${many ? `<button class="gnav prev" aria-label="Previous picture">‹</button><button class="gnav next" aria-label="Next picture">›</button><button class="gpause" aria-label="Pause slideshow">Ⅱ</button><div class="dots">${p.images.map((_, i) => `<i data-i="${i}" class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>`;
 }
 // phones only: always at the bottom of the screen, so nobody has to look for the button

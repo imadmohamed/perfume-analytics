@@ -41,6 +41,7 @@ function layout(active) {
   const sf = $('header.top form.search'), sb = $('#searchbtn');
   sb.onclick = () => { const o = sf.classList.toggle('open'); sb.setAttribute('aria-expanded', o); if (o) sf.q.focus(); };
   $('#burger').onclick = () => { const o = $('#mainnav').classList.toggle('open'); $('#burger').setAttribute('aria-expanded', o); };
+  bindBlog();
   api('/cart').then((c) => setBag(c.count)).catch(() => {});
 }
 const setBag = (n) => { const e = $('#bagcount'); if (e) { e.textContent = n; e.dataset.n = n; } };
@@ -57,16 +58,22 @@ async function loadWishlist() { try { wished = new Set((await api('/wishlist')).
 // ---- picture slideshow: cards and product page rotate through a product's pictures every 3 seconds
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const picsOf = (p) => (p.images && p.images.length ? p.images : [p.image]);
-const imgTags = (p) => picsOf(p).map((u, i) => `<img ${i ? 'loading="lazy"' : ''} class="${i ? '' : 'on'}" src="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('');
+const imgTags = (p) => picsOf(p).map((u, i) => `<img class="${i ? '' : 'on'}" ${i ? 'data-src' : 'src'}="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('');
+// the first picture comes with the page; each further one is fetched only when its turn comes
+const fetchPic = (im) => { if (im && im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } return im; };
 function slideTo(el, n) {
   const im = $$('img', el); if (im.length < 2) return; const dots = $$('.dots i', el);
   const cur = im.findIndex((x) => x.classList.contains('on')); const to = ((n % im.length) + im.length) % im.length;
-  im[cur]?.classList.remove('on'); im[to].classList.add('on'); dots.forEach((d, i) => d.classList.toggle('on', i === to));
+  fetchPic(im[to]); im[cur]?.classList.remove('on'); im[to].classList.add('on'); dots.forEach((d, i) => d.classList.toggle('on', i === to));
 }
 const slideStep = (el, d) => slideTo(el, $$('img', el).findIndex((x) => x.classList.contains('on')) + d);
 setInterval(() => {
   if (REDUCED || document.hidden) return;
-  $$('[data-slides]').forEach((el) => { if (el._paused || el.matches(':hover') || el.contains(document.activeElement)) return; slideStep(el, 1); });
+  $$('[data-slides]').forEach((el) => { if (el._paused || el.matches(':hover') || el.contains(document.activeElement)) return;
+    const q = el.getBoundingClientRect(); if (q.bottom < 0 || q.top > innerHeight) return; // off the screen: nothing moves, nothing loads
+    const im = $$('img', el), nx = im[(im.findIndex((x) => x.classList.contains('on')) + 1) % im.length]; if (!nx) return;
+    if (nx.dataset.src) { nx.addEventListener('load', () => { if (!el._paused) slideTo(el, im.indexOf(nx)); }, { once: true }); fetchPic(nx); } else if (nx.complete) slideStep(el, 1);
+  });
 }, 3000);
 // a soft fade on the side where more notes are waiting
 function bindNotes() { $$('.nscroll').forEach((e) => { const f = () => { const r = e.scrollWidth - e.clientWidth; e.parentNode.classList.toggle('more', e.scrollLeft < r - 4); e.parentNode.classList.toggle('back', e.scrollLeft > 4); }; let from = null; // a mouse can grab the row and pull it, as a finger does
@@ -75,6 +82,32 @@ function bindNotes() { $$('.nscroll').forEach((e) => { const f = () => { const r
   addEventListener('pointerup', () => { from = null; e.classList.remove('drag'); });
   e.addEventListener('dragstart', (v) => v.preventDefault());
   e.addEventListener('scroll', f, { passive: true }); addEventListener('resize', f); f(); }); }
+// blog strip: one article, the next slides in from the right every 3 seconds. Runs only while it is on the screen.
+function bindBlog() {
+  const box = $('.bslide'); if (!box) return;
+  const all = $$('.post', box), nav = box.nextElementSibling, dots = nav ? $$('.bdot', nav) : []; if (all.length < 2) return;
+  let at = 0, seen = false, paused = REDUCED, over = false, since = 0;
+  const pic = (i) => { const im = $('img', all[i]); if (im && im.dataset.src) { im.loading = 'eager'; im.src = im.dataset.src; delete im.dataset.src; } return im; };
+  const wrap = (i) => (i + all.length) % all.length;
+  function go(to, back) {
+    to = wrap(to); if (to === at) return;
+    const a = all[at], b = all[to]; pic(to); all.forEach((x) => x.classList.remove('out', 'from'));
+    b.classList.toggle('left', !!back); a.classList.toggle('left', !back); void b.offsetWidth;
+    a.classList.add('out'); a.classList.remove('on'); b.classList.add('on');
+    dots.forEach((d, i) => { d.classList.toggle('on', i === to); }); at = to; since = Date.now(); if (!paused) pic(wrap(at + 1));
+  }
+  const pb = $('.bpause', nav), label = () => { pb.textContent = paused ? '▶' : 'Ⅱ'; pb.setAttribute('aria-label', paused ? 'Play' : 'Pause'); }; label();
+  pb.onclick = () => { paused = !paused; since = Date.now(); label(); if (!paused) pic(wrap(at + 1)); };
+  dots.forEach((d) => { d.onclick = () => go(+d.dataset.i, +d.dataset.i < at); });
+  box.onmouseenter = () => { over = true; }; box.onmouseleave = () => { over = false; since = Date.now(); };
+  let x0 = null; box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; since = Date.now(); }, { passive: true });
+  box.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 ?? 0); if (x0 !== null && Math.abs(dx) > 40) go(at + (dx < 0 ? 1 : -1), dx > 0); x0 = null; }, { passive: true });
+  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; since = Date.now(); if (seen && !paused) pic(wrap(at + 1)); }, { threshold: 0.35 }).observe(box);
+  setInterval(() => {
+    if (!seen || paused || over || x0 !== null || document.hidden || box.contains(document.activeElement) || Date.now() - since < 3000) return;
+    const im = pic(wrap(at + 1)); if (!im || im.complete) go(at + 1); // a slow connection waits for the picture instead of showing an empty box
+  }, 250);
+}
 function bindGallery(root = document) {
   root.addEventListener('click', (e) => {
     const g = e.target.closest('.gal'); if (!g) return;
