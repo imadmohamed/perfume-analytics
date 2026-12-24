@@ -21,9 +21,9 @@ const PUB = path.join(cfg.ROOT, 'public');
 function base() {
   const app = express();
   app.disable('x-powered-by');
-  app.use('/brand', express.static(path.join(PUB, 'brand'), { maxAge: '7d', index: false }));
   app.set('trust proxy', cfg.TRUST_PROXY === '1' ? 1 : cfg.TRUST_PROXY);
   app.use(oldAddress());
+  app.use('/brand', express.static(path.join(PUB, 'brand'), { maxAge: '7d', index: false }));
   app.use(cookieParser());
   app.use((req, res, next) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
@@ -32,16 +32,13 @@ function base() {
   });
   return app;
 }
-// Pages opened on the old Render address go to the shop's own domain, so links already shared keep working.
-// /healthz stays (Render needs it) and /api stays (tabs still open on the old address finish what they were doing).
-// 302, not 301: browsers remember a 301 for good, which would leave no way back if the domain ever has a problem.
+// Once the shop has its own domain, the Render address is closed: shop, admin and API all answer 404 there.
+// /healthz stays, because Render needs it to see that the service is up.
+// To open it again (say the domain has a problem), remove STORE_ORIGIN in Render.
 function oldAddress() {
   let from, to;
-  try { from = new URL(process.env.RENDER_EXTERNAL_URL).host; to = new URL(cfg.STORE_ORIGIN); } catch { return (req, res, next) => next(); }
-  return (req, res, next) => {
-    if (from === to.host || req.get('host') !== from || !['GET', 'HEAD'].includes(req.method) || req.path === '/healthz' || req.path.startsWith('/api/')) return next();
-    res.set('Cache-Control', 'no-store').redirect(302, to.origin + req.originalUrl);
-  };
+  try { from = new URL(process.env.RENDER_EXTERNAL_URL).host; to = new URL(cfg.STORE_ORIGIN).host; } catch { return (req, res, next) => next(); }
+  return (req, res, next) => (from !== to && req.hostname === from && req.path !== '/healthz' ? res.status(404).set('Cache-Control', 'no-store').type('text').send('Not found') : next());
 }
 // Credentialed CORS only for the configured origins (when store / admin are hosted on different origins)
 function cors(origins) {
