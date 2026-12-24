@@ -12,5 +12,12 @@
     "price": 130000, "size_ml": 100, "stock": 0, "preorder": 1, "hue": 200,
     "description": "A fresh, fruity and smoky Eau de Parfum for men by Creed. It opens with juicy pineapple and blackcurrant, turns smoky with birch, then settles into musk, oakmoss and a little vanilla. Easy to wear in the day, at work or in the evening.",
     "images": ["/brand/products/creed-aventus-1.webp", "/brand/products/creed-aventus-2.webp"]
+  },
+  {
+    "id": "1-million", "sku": "RABANNE-1MILLION-100", "name": "1 Million", "brand": "Rabanne", "category": "Men", "gender": "Men", "family": "Spicy",
+    "top": ["Blood Mandarin", "Grapefruit", "Peppermint"], "heart": ["Cinnamon", "Rose"], "base": ["Leather", "Amber", "Patchouli"],
+    "price": 31000, "size_ml": 100, "stock": 0, "preorder": 1, "hue": 42,
+    "description": "A warm, spicy Eau de Toilette for men by Rabanne, in the well-known gold bar bottle. It starts fresh with mandarin and mint, turns sweet and spicy with cinnamon and rose, and ends on leather and amber. Made for evenings, parties and going out.",
+    "images": ["/brand/products/rabanne-1-million-1.webp", "/brand/products/rabanne-1-million-2.webp"]
   }
 ]

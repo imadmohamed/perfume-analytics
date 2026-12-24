@@ -7,7 +7,7 @@ test('every note in the catalogue has its own picture, and every picture named e
   const used = ['Bergamot', 'Lavandin', 'Cinnamon', 'Apple', 'Lily of the Valley', 'Orange Blossom', 'Patchouli', 'Amber', 'Vanilla', 'Tonka Bean', ...require('../server/content/products.json').flatMap((p) => [...p.top, ...p.heart, ...p.base])];
   for (const n of used) assert.ok(!ctx.pic(n).includes('/other.'), n);
   const is = (n, k) => assert.equal(ctx.pic(n), `/brand/notes/${k}.webp`, n);
-  is('Pineapple', 'pineapple'); is('Ambergris', 'ambergris'); is('Pink Pepper', 'pink-pepper'); is('Orange', 'orange'); is('Rosemary', 'sage'); is('Rosewood', 'cedar'); is('Rose', 'rose'); is('Oud', 'oud'); is('Juniper Berries', 'juniper'); is('Zzz', 'other');
+  is('Pineapple', 'pineapple'); is('Ambergris', 'ambergris'); is('Pink Pepper', 'pink-pepper'); is('Orange', 'orange'); is('Rosemary', 'sage'); is('Rosewood', 'cedar'); is('Rose', 'rose'); is('Oud', 'oud'); is('Juniper Berries', 'juniper'); is('Zzz', 'other'); is('Peppermint', 'mint'); is('Black Pepper', 'black-pepper'); is('Blood Mandarin', 'mandarin');
 });
 
 test('the perfume page arrives complete: photo, price, button and notes are in the first HTML, safely escaped', () => {

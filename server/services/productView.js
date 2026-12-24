@@ -4,7 +4,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const money = (n, cur) => `${cur} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 // Which picture belongs to which perfume note. The pictures are our own drawings in /brand/notes. The first match wins; a note nobody knows gets a drop.
 const NOTE_PICS = [
-  ['lily-of-the-valley', /lily of the valley|muguet/], ['orange-blossom', /orange (blossom|flower)|neroli|petit ?grain/], ['pink-pepper', /pink ?(pepper|berr)/], ['black-pepper', /pepper/],
+  ['lily-of-the-valley', /lily of the valley|muguet/], ['orange-blossom', /orange (blossom|flower)|neroli|petit ?grain/], ['pink-pepper', /pink ?(pepper|berr)/], ['black-pepper', /pepper(?!mint)/],
   ['blackcurrant', /black ?-?(currant|berr)|cassis/], ['red-berries', /red ?-?(currant|berr|fruit)|cranberr/], ['raspberry', /raspberr/], ['strawberry', /strawberr/], ['juniper', /juniper|blueberr/],
   ['ambergris', /ambergris|ambrox|ambergr/], ['amber', /amber|labdanum|benzoin|cistus/], ['incense', /incense|frankincense|olibanum|myrrh|resin|elemi/], ['smoke', /smok|tobacco|birch tar/],
   ['pineapple', /pineapple/], ['bergamot', /bergamot/], ['lime', /lime\b/], ['lemon', /lemon|citron|yuzu|verbena|citrus/], ['mandarin', /mandarin|tangerine|clementine/], ['grapefruit', /grapefruit|pomelo/], ['orange', /orange/],
