@@ -26,6 +26,7 @@ function base() {
   app.disable('x-powered-by');
   app.set('trust proxy', cfg.TRUST_PROXY === '1' ? 1 : cfg.TRUST_PROXY);
   app.use(oldAddress());
+  app.use('/brand/fonts', express.static(path.join(PUB, 'brand/fonts'), { maxAge: '365d', immutable: true, index: false }));
   app.use('/brand', express.static(path.join(PUB, 'brand'), { maxAge: '7d', index: false }));
   app.use(cookieParser());
   app.use((req, res, next) => {
