@@ -27,6 +27,13 @@ function gallery(p) {
   return `<div class="pimg gal" ${many ? 'data-slides' : ''} role="group" aria-roledescription="carousel" aria-label="${esc(p.name)} pictures">${p.images.map((u, i) => `<img ${i ? 'loading="lazy"' : 'fetchpriority="high"'} class="${i ? '' : 'on'}" src="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('')}
     ${many ? `<button class="gnav prev" aria-label="Previous picture">‹</button><button class="gnav next" aria-label="Next picture">›</button><button class="gpause" aria-label="Pause slideshow">Ⅱ</button><div class="dots">${p.images.map((_, i) => `<i data-i="${i}" class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>`;
 }
+// phones only: always at the bottom of the screen, so nobody has to look for the button
+function buyBar(p) {
+  if (!p.in_stock) return '';
+  const max = p.preorder ? 10 : Math.min(10, p.stock);
+  return `<div class="buybar" role="group" aria-label="Buy ${esc(p.name)}"><label><span>Qty</span><select id="bqty" aria-label="Quantity">${Array.from({ length: max }, (_, i) => `<option>${i + 1}</option>`).join('')}</select></label>
+   <button type="button" class="now" id="bnow" data-pa-id="bar-buy-now">${p.preorder ? 'Pre-order now' : 'Buy now'}</button><button type="button" class="add" id="badd" data-pa-id="bar-add">Add to bag</button></div>`;
+}
 function view(p, wait) {
   return `${gallery(p)}
    <div data-pid="${esc(p.id)}"><div class="muted mono" style="text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-bottom:10px"><a href="/?brand=${encodeURIComponent(p.brand)}" style="text-decoration:none" data-pa-id="brand-link">${esc(p.brand)}</a> · ${esc(p.category)}</div><h1 style="font-size:30px">${esc(p.name)}</h1>
@@ -34,9 +41,9 @@ function view(p, wait) {
    <p style="font:400 18px var(--mono);letter-spacing:.06em;margin:14px 0 18px">${money(p.price, p.currency)}</p>
    <p>${esc(p.description)}</p>
    ${p.preorder ? `<div class="panel wait"><b>Delivery takes ${esc(wait)}</b><br>We get this perfume for you after you pay. Card payment only, no cash on delivery.</div>` : ''}
-   ${p.preorder && !p.in_stock ? '<div class="panel"><b>Pre-orders open soon</b><p class="muted sans" style="margin:6px 0 0">We are getting card payment ready. Please check back in a few days.</p></div>' : p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn gold" data-act="add" data-pa-id="add-main" style="flex:1">${p.preorder ? 'Pre-order now' : 'Add to bag'}</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">♡ Wishlist</button></div>`
+   ${p.preorder && !p.in_stock ? '<div class="panel"><b>Pre-orders open soon</b><p class="muted sans" style="margin:6px 0 0">We are getting card payment ready. Please check back in a few days.</p></div>' : p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn gold mainadd" data-act="add" data-pa-id="add-main" style="flex:1">${p.preorder ? 'Pre-order now' : 'Add to bag'}</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">♡ Wishlist</button></div>`
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
    ${noteRows(p.notes)}
-   </div>`;
+   </div>${buyBar(p)}`;
 }
 module.exports = { view, notePic, NOTE_PICS };

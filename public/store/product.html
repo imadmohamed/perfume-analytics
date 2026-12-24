@@ -11,6 +11,20 @@ layout(); bindCards(document.body); bindGallery(document.body); bindNotes(); // 
   const wb = $('[data-act=wish]', box), label = () => { if (wb) wb.textContent = wished.has(box.dataset.pid) ? '♥ Saved' : '♡ Wishlist'; };
   if (wb) wb.addEventListener('click', () => setTimeout(label, 400));
   loadWishlist().then(label);
+  const pid = box.dataset.pid, now = $('#bnow'), add = $('#badd'), qty = () => +$('#bqty').value;
+  if (now) {
+    const busy = (b) => { now.disabled = add.disabled = b; };
+    add.onclick = async () => { busy(true); await addToCart(pid, qty()); busy(false); };
+    now.onclick = async () => { // straight to checkout with exactly this many, even if it is already in the bag
+      busy(true);
+      try {
+        const has = (await api('/cart')).items.some((i) => i.product_id === pid);
+        const r = has ? await api('/cart/items/' + encodeURIComponent(pid), { method: 'PATCH', body: { qty: qty() } }) : await api('/cart/items', { method: 'POST', body: { product_id: pid, qty: qty() } });
+        fire(r.event); location.href = '/checkout';
+      } catch (e) { toast(e.message); busy(false); }
+    };
+    addEventListener('pageshow', () => busy(false)); // coming back from checkout
+  }
   const r = await api('/products/' + encodeURIComponent(box.dataset.pid)), p = r.product;
   if (r.reviews.count) { $('#revs').hidden = false; $('#revsum').innerHTML = `${stars(r.reviews.average)} <b>${r.reviews.average} out of 5</b> <span class="muted">${r.reviews.count} ${r.reviews.count === 1 ? 'buyer' : 'buyers'}</span>`; $('#revlist').innerHTML = r.reviews.list.map(reviewCard).join(''); }
   PA && PA.onReady(() => PA.viewItem(r.event));
