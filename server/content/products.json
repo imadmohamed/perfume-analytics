@@ -5,5 +5,12 @@
     "price": 96700, "size_ml": 50, "stock": 0, "preorder": 1, "hue": 25,
     "description": "A smooth, smoky Eau de Parfum by Tom Ford for men and women. Cardamom and pink pepper open it, dark oud sits at the centre, and tonka bean with amber keeps it warm on the skin. Best for evenings and special occasions.",
     "images": ["/brand/products/tom-ford-oud-wood-1.webp", "/brand/products/tom-ford-oud-wood-2.webp", "/brand/products/tom-ford-oud-wood-3.webp"]
+  },
+  {
+    "id": "aventus", "sku": "CREED-AVENTUS-100", "name": "Aventus", "brand": "Creed", "category": "Men", "gender": "Men", "family": "Fruity",
+    "top": ["Pineapple", "Blackcurrant", "Apple", "Bergamot"], "heart": ["Birch", "Juniper Berries", "Patchouli", "Jasmine"], "base": ["Musk", "Oakmoss", "Ambergris", "Vanilla"],
+    "price": 130000, "size_ml": 100, "stock": 0, "preorder": 1, "hue": 200,
+    "description": "A fresh, fruity and smoky Eau de Parfum for men by Creed. It opens with juicy pineapple and blackcurrant, turns smoky with birch, then settles into musk, oakmoss and a little vanilla. Easy to wear in the day, at work or in the evening.",
+    "images": ["/brand/products/creed-aventus-1.webp", "/brand/products/creed-aventus-2.webp"]
   }
 ]
