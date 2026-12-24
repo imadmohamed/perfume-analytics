@@ -60,7 +60,8 @@ setInterval(() => {
   $$('[data-slides]').forEach((el) => { if (el._paused || el.matches(':hover') || el.contains(document.activeElement)) return; slideStep(el, 1); });
 }, 3000);
 // a soft fade on the side where more notes are waiting
-function bindNotes() { $$('.nscroll').forEach((e) => { const f = () => { const r = e.scrollWidth - e.clientWidth; e.parentNode.classList.toggle('more', e.scrollLeft < r - 4); e.parentNode.classList.toggle('back', e.scrollLeft > 4); }; e.addEventListener('scroll', f, { passive: true }); addEventListener('resize', f); f(); }); }
+function bindNotes() { $$('.nscroll').forEach((e) => { const f = () => { const r = e.scrollWidth - e.clientWidth; e.parentNode.classList.toggle('more', e.scrollLeft < r - 4); e.parentNode.classList.toggle('back', e.scrollLeft > 4); }; for (const [c, t, d] of [['l', '‹', -1], ['r', '›', 1]]) { const b = document.createElement('button'); b.type = 'button'; b.className = 'nmove ' + c; b.textContent = t; b.setAttribute('aria-label', d < 0 ? 'Earlier notes' : 'More notes'); b.onclick = () => e.scrollBy({ left: d * e.clientWidth * .7, behavior: REDUCED ? 'auto' : 'smooth' }); e.parentNode.append(b); }
+  e.addEventListener('scroll', f, { passive: true }); addEventListener('resize', f); f(); }); }
 function bindGallery(root = document) {
   root.addEventListener('click', (e) => {
     const g = e.target.closest('.gal'); if (!g) return;
