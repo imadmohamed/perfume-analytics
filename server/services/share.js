@@ -34,7 +34,25 @@ const versionOf = (s) => crypto.createHash('sha256').update(s).digest('hex').sli
 function imageFor(p) {
   const u = p.image;
   if (/^https:/.test(u) && !localFile(u)) return u; // hosted elsewhere: the app fetches it directly
-  return `${origin()}/share/${localFile(u) ? encodeURIComponent(p.id) : '_shop'}.jpg?v=${versionOf(localFile(u) ? u : 'link-card')}`;
+  return localFile(u) ? `${origin()}/share/card/${encodeURIComponent(p.id)}.jpg?v=${versionOf(u + CARD)}` : `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`;
+}
+// The picture chat apps show for a product link: square, with our small logo in the bottom left corner. Mails and search engines keep the plain photo.
+const CARD = 'logo-1'; // change this when the design changes, so apps fetch the new picture
+async function cardJpeg(id) { // -> path of the JPEG
+  const p = find(id); const src = p && localFile(p.image);
+  if (!src) return jpeg('_shop');
+  const out = path.join(DIR, versionOf(src + fs.statSync(src).mtimeMs + CARD) + '.jpg');
+  if (!fs.existsSync(out)) {
+    fs.mkdirSync(DIR, { recursive: true });
+    const sharp = require('sharp'), S = 1000, tmp = `${out}.${process.pid}.${Date.now()}.tmp`;
+    const { data, info } = await sharp(src, { limitInputPixels: 60e6 }).rotate().resize(S, S, { fit: 'inside' }).flatten({ background: '#ffffff' }).png().toBuffer({ resolveWithObject: true });
+    const w = S - info.width, h = S - info.height; // the photo's own background carries on to the edges
+    const logo = await sharp(path.join(PUB, 'brand', 'icon.svg'), { density: 300 }).resize({ height: 112 }).png().toBuffer({ resolveWithObject: true });
+    const square = await sharp(data).extend({ left: w >> 1, right: w - (w >> 1), top: h >> 1, bottom: h - (h >> 1), extendWith: 'copy' }).png().toBuffer();
+    await sharp(square).composite([{ input: logo.data, left: 44, top: S - 44 - logo.info.height }]).jpeg({ quality: 80, mozjpeg: true }).toFile(tmp);
+    fs.renameSync(tmp, out);
+  }
+  return out;
 }
 async function jpeg(id) { // -> path of the JPEG
   const p = id === '_shop' ? null : find(id); const src = (p && localFile(p.image)) || SHOP_CARD;
@@ -138,4 +156,4 @@ function sitemap() {
   const posts = blog.live(5000);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${u('/')}${db.get('SELECT 1 x FROM products WHERE active=1 AND preorder=1') ? u('/preorder') : ''}${db.all('SELECT * FROM products WHERE active=1').map(commerce.product).map((p) => u('/product/' + encodeURIComponent(p.id), 0, p.images.filter((x) => !x.startsWith('/img/')))).join('')}${Object.keys(INFO).map((k) => u('/' + k)).join('')}${posts.length ? u('/blog', posts[0].publish_at) : ''}${posts.map((p) => u('/blog/' + p.slug, Math.max(p.publish_at, p.updated_at || 0), p.cover ? [p.cover] : [])).join('')}</urlset>`;
 }
-module.exports = { INFO, infoPage, preorderPage, exists, productPage, homePage, jpeg, blogPage, postPage, robots, sitemap };
+module.exports = { INFO, infoPage, preorderPage, exists, productPage, homePage, jpeg, cardJpeg, blogPage, postPage, robots, sitemap };
