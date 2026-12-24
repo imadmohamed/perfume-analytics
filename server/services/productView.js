@@ -36,14 +36,14 @@ function buyBar(p) {
 }
 function view(p, wait) {
   const badge = p.preorder ? '<span class="badge">Pre-order</span>' : p.in_stock ? (p.low ? `<span class="badge low">Low stock · only ${p.stock} left</span>` : '') : '<span class="badge out">Sold out</span>';
-  // brand first, then the name with its size, then the price and the button
+  // brand first, then one row like the shop cards: name left, price right, family and size below
   return `${gallery(p)}
-   <div data-pid="${esc(p.id)}" class="pinfo">${badge}<h1><a class="pbrand" href="/?brand=${encodeURIComponent(p.brand)}" data-pa-id="brand-link">${esc(p.brand)}</a> <span class="pname">${esc(p.name)}, ${esc(p.size_ml)} ml</span></h1>
-   <p class="pprice">${money(p.price, p.currency)}</p>
+   <div data-pid="${esc(p.id)}" class="pinfo">${badge}<div class="phead"><h1><a class="pbrand" href="/?brand=${encodeURIComponent(p.brand)}" data-pa-id="brand-link">${esc(p.brand)}</a> <span class="pname">${esc(p.name)}</span></h1><p class="pprice">${money(p.price, p.currency)}</p>
+   <p class="psub">${esc(p.family)} · ${esc(p.size_ml)} ml</p></div>
    ${p.preorder ? `<div class="panel wait"><b>Delivery takes ${esc(wait)}</b><br>We get this perfume for you after you pay. Card payment only, no cash on delivery.</div>` : ''}
    ${p.preorder && !p.in_stock ? '<div class="panel"><b>Pre-orders open soon</b><p class="muted sans" style="margin:6px 0 0">We are getting card payment ready. Please check back in a few days.</p></div>' : p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn buy-btn mainadd" data-act="add" data-pa-id="add-main" style="flex:1">${p.preorder ? 'Pre-order now' : 'Add to bag'}</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">♡ Wishlist</button></div>`
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
-   <p class="pdesc">${esc(p.description)}</p><p class="pkind">${esc(p.category)} · ${esc(p.family)} family</p>
+   <p class="pdesc">${esc(p.description)}</p><p class="pkind">${esc(p.category)}</p>
    ${noteRows(p.notes)}
    </div>${buyBar(p)}`;
 }

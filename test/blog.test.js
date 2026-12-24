@@ -40,7 +40,7 @@ test('editor: checks input, unique address, take offline', async () => {
 });
 test('search engines: product data, readable text without scripts, real 404, robots never names the admin', async () => {
   const p = await c().get('/product/citrus-medina'), d = data(p.text).find((x) => x['@type'] === 'Product');
-  assert.equal(d.offers.priceCurrency, 'LKR'); assert.ok(d.offers.price > 0); assert.equal(d.aggregateRating, undefined, 'no invented ratings'); assert.match(p.text, /<h1>[\s\S]*Citrus Medina, 100 ml<\/span><\/h1>/); assert.match(p.text, /<title>[^<]*price in Sri Lanka/);
+  assert.equal(d.offers.priceCurrency, 'LKR'); assert.ok(d.offers.price > 0); assert.equal(d.aggregateRating, undefined, 'no invented ratings'); assert.match(p.text, /<h1>[\s\S]*Citrus Medina<\/span><\/h1>/); assert.match(p.text, /<title>[^<]*price in Sri Lanka/);
   assert.equal((await c().get('/product/none')).status, 404);
   const home = (await c().get('/')).text; assert.match(home, /href="\/product\/citrus-medina"/); assert.match(home, /<title>Arabian Perfumes in Sri Lanka/);
   const r = (await c().get('/robots.txt')).text; assert.match(r, /Sitemap: https:\/\/shop\.example\/sitemap\.xml/); assert.ok(!/admin|api/i.test(r));

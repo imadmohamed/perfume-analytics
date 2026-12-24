@@ -20,5 +20,5 @@ test('older photo addresses move to the new bottle photos, for saved products an
 });
 test('perfume page order: photo, brand, name with size, price, button, then the description', async () => {
   const h = await (await fetch(base + '/product/khamrah')).text(); let at = 0;
-  for (const x of ['class="pimg gal"', 'class="pbrand"', 'Khamrah, 100 ml', 'LKR 15,000</p>', 'data-pa-id="add-main"', 'class="pdesc"', 'Top notes']) { const i = h.indexOf(x, at); assert.ok(i > 0, x); at = i; }
+  for (const x of ['class="pimg gal"', 'class="pbrand"', 'class="pname">Khamrah<', 'LKR 15,000</p>', 'Spicy · 100 ml', 'data-pa-id="add-main"', 'class="pdesc"', 'Top notes']) { const i = h.indexOf(x, at); assert.ok(i > 0, x); at = i; }
 });

@@ -237,3 +237,10 @@ h1{font-weight:300;font-size:36px;line-height:1.15;letter-spacing:-.01em;text-tr
 @media(max-width:480px){.card .cap{font-size:13px;gap:8px}.card .sub{font-size:12px}}
 table.cart img,.shopit img,.fb .it img,.sumline img{mix-blend-mode:multiply}
 @media(max-width:350px){.card .cap{font-size:11.5px;gap:4px;letter-spacing:-.01em}}
+
+/* perfume page: name left, price right, family and size below, the same as on the shop cards */
+.phead{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:baseline;margin-bottom:22px}.phead h1{display:contents}
+.pbrand{grid-column:1/-1}.pname{min-width:0;text-transform:uppercase;font-weight:500;overflow-wrap:break-word}.phead .pprice{margin:0;white-space:nowrap}
+.psub{grid-column:1/-1;margin:5px 0 0;font:400 16px/1.4 var(--sans);letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.gal .gpause{color:var(--ink)}.buybar button,.card .quick,.card .heart{-webkit-tap-highlight-color:transparent}
+@media(max-width:820px){.phead{margin-bottom:18px}.psub{font-size:15px}}@media(max-width:350px){.pname,.pprice{font-size:18px}}
