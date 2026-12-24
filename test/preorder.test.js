@@ -13,7 +13,7 @@ test('pre-order: own page, card only, no stock used, never mixed, 10 to 15 days 
   assert.match((await c.get('/preorder')).text, /coming soon[\s\S]*/); assert.match((await c.get('/preorder')).text, /noindex/);
   const id = (await owner.post('/api/admin/products', { name: 'Far Away Oud', brand: 'X', price: 9000, stock: 0, preorder: true })).json.id;
   const ids = async (q) => (await c.get('/api/store/products' + q)).json.products.map((p) => p.id);
-  assert.ok(!(await ids('')).includes(id)); assert.deepEqual(await ids('?preorder=1'), [id]); assert.ok((await ids('?q=far')).includes(id));
+  assert.ok((await ids('')).includes(id)); assert.match((await c.get('/')).text, /Far Away Oud/); assert.deepEqual(await ids('?preorder=1'), [id]); assert.ok((await ids('?q=far')).includes(id));
   const page = (await c.get('/preorder')).text; assert.match(page, /10 to 15 days/); assert.match(page, /Far Away Oud/); assert.match(page, /Pre-orders open soon/); assert.ok(!page.includes('noindex')); assert.match((await c.get('/sitemap.xml')).text, /\/preorder</);
   assert.equal((await add(id)).status, 409, 'closed until card payment works');
   on();

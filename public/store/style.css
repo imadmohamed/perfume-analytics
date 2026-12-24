@@ -143,6 +143,4 @@ h1{color:var(--teal)}table.cart th{color:var(--blue)}
 @media(max-width:820px){.article h1{font-size:28px}.posts-sec{margin-top:50px}}
 
 /* pre-order */
-.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:0 0 40px;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.steps li{counter-increment:s;font:15px/1.5 var(--sans)}.steps b{display:block;font-weight:500;font-size:17px;color:var(--teal);margin-bottom:4px}.steps b::before{content:counter(s) '. '}
 .wait{font:15px/1.55 var(--sans)}.wait b{font-weight:600;color:var(--teal)}.panel.wait{background:#e9f3f6}
-@media(max-width:820px){.steps{grid-template-columns:1fr;gap:16px;margin-bottom:28px}}

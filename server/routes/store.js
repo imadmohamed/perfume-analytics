@@ -31,7 +31,7 @@ const evItem = (p, qty) => ({ id: p.id, item_id: p.id, name: p.name, price: p.pr
 r.get('/products', h((req, res) => {
   const { q, category, family, gender, brand, note, sort, log } = req.query;
   let rows = db.all('SELECT * FROM products WHERE active=1').map(commerce.product);
-  if (req.query.preorder === '1') rows = rows.filter((p) => p.preorder); else if (!q) rows = rows.filter((p) => !p.preorder); // pre-order perfumes live on their own page; search finds both
+  if (req.query.preorder === '1') rows = rows.filter((p) => p.preorder); // the shop page shows everything; pre-order perfumes carry a badge
   if (category) rows = rows.filter((p) => p.category === category);
   if (family) rows = rows.filter((p) => p.family === family);
   if (gender) rows = rows.filter((p) => p.gender === gender);
@@ -52,7 +52,7 @@ r.get('/products', h((req, res) => {
   res.json(out);
 }));
 r.get('/facets', h((req, res) => {
-  const ps = db.all('SELECT * FROM products WHERE active=1 AND preorder=0');
+  const ps = db.all('SELECT * FROM products WHERE active=1');
   const uniq = (f) => [...new Set(ps.map(f))].sort();
   res.json({ categories: uniq((p) => p.category), families: uniq((p) => p.family), brands: uniq((p) => p.brand), genders: uniq((p) => p.gender), currency: cur() });
 }));
