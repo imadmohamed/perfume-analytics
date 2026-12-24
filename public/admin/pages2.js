@@ -130,6 +130,15 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
       try { await api(`/orders/${encodeURIComponent(s.dataset.st)}/status`, { method: 'PUT', body: { status: s.value } }); PAGES.orders.render(el); } catch (e) { s.disabled = false; s.value = s.dataset.was; fail(e); }
     }));
     $$('[data-again]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { await api(`/orders/${encodeURIComponent(b.dataset.order)}/resend-${b.dataset.again}`, { method: 'POST', body: { id: +b.dataset.id } }); PAGES.orders.render(el); } catch (e) { b.disabled = false; fail(e); } }));
+    if (allowed('settings.manage')) api('/order-alert').then((a) => {
+      const box = document.createElement('div'); box.className = 'card'; box.style.marginTop = '14px';
+      box.innerHTML = `<h3 style="margin-top:0">Email me when a new order comes</h3>${a.mail_ready ? '' : '<div class="note err">The mailbox is not connected, so no email can go out yet.</div>'}
+        <label style="display:block">Send to (one address per line)<textarea id="oae" rows="3" style="width:100%">${esc(a.emails.join('\n'))}</textarea></label>
+        <p><button class="btn primary" id="oas">Save</button> <span id="oam"></span></p><p class="muted">Cash orders: at once. Card orders: after the payment is confirmed. Leave the box empty to stop.</p>
+        ${a.recent.length ? table([{ label: 'When', html: (m) => fmt.dt(m.ts) }, { k: 'order_id', label: 'Order' }, { k: 'email', label: 'To' }, { label: 'Email', html: (m) => pill(m.status, m.status === 'sent' ? 'g' : '') + (m.error && m.status !== 'sent' ? ` <span class="err">${esc(m.error)}</span>` : '') }], a.recent) : ''}`;
+      el.append(box);
+      $('#oas').onclick = async () => { try { await api('/settings/order_alert', { method: 'PUT', body: { emails: $('#oae').value.split(/[\s,;]+/).filter(Boolean) } }); $('#oam').innerHTML = '<span class="ok">Saved</span>'; } catch (e) { $('#oam').innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+    }).catch(() => {});
     if (can) api('/sms/account').then((a) => { const x = $('#smsacc'); if (!x) return; x.innerHTML = a.error ? `<div class="note"><b>Notify.lk problem:</b> <span class="err">${esc(a.error)}</span></div>` : a.sender_id !== undefined ? `<div class="note">Notify.lk: ${a.active ? 'active' : '<b>not active</b>'} · balance <b>LKR ${esc(String(a.balance ?? '?'))}</b> · sender ID <b>${esc(a.sender_id || 'missing')}</b></div>` : '<div class="note">SMS is not connected.</div>'; }).catch(() => {});
   };
   el.innerHTML = '<p class="muted">Loading…</p>'; try { await load(); } catch (e) { el.innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }

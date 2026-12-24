@@ -81,6 +81,11 @@ r.put('/settings/:section', P('settings.manage'), h((req, res) => {
     id(/^GTM-[A-Z0-9]+$/, 'gtm_id'); id(/^G-[A-Z0-9]+$/, 'ga4_id'); id(/^AW-\d+$/, 'google_ads_id'); id(/^\d{6,20}$/, 'meta_pixel_id'); id(/^[A-Z0-9]{8,30}$/, 'tiktok_pixel_id'); id(/^[a-z0-9]{6,20}$/, 'clarity_id');
   }
   if (sec === 'retention') for (const k of Object.keys(val)) if (!(+val[k] >= 1)) throw crm.httpErr(400, `Retention value for ${k} must be at least 1`);
+  if (sec === 'order_alert') {
+    const SA = require('../services/stockAlert'), bad = (val.emails || []).find((e) => !SA.EMAIL.test(String(e).trim()));
+    if (bad !== undefined) throw crm.httpErr(400, `"${String(bad).slice(0, 60)}" is not an email address`);
+    val.emails = SA.people(val.emails);
+  }
   if (sec === 'stock_alert') {
     const SA = require('../services/stockAlert'), n = (v, d) => (v === undefined ? d : Number.isInteger(+v) && +v >= 0 && +v <= 50 ? +v : (() => { throw crm.httpErr(400, 'Use a whole number from 0 to 50'); })());
     val.alert_at = n(val.alert_at, S.get(sec).alert_at); val.low_tag_at = n(val.low_tag_at, S.get(sec).low_tag_at);
@@ -93,6 +98,7 @@ r.put('/settings/:section', P('settings.manage'), h((req, res) => {
   res.json(sec === 'integrations' ? S.forAdmin().integrations : out);
 }));
 r.get('/integrations/status', P('analytics.read'), h((req, res) => res.json(integrations.status())));
+r.get('/order-alert', P('settings.manage'), h((req, res) => res.json({ ...S.get('order_alert'), mail_ready: automation.mailReady(), recent: require('../services/orderAlert').recent() })));
 r.get('/stock-alert', P('settings.manage'), h((req, res) => res.json({ ...S.get('stock_alert'), mail_ready: automation.mailReady(), recent: require('../services/stockAlert').recent() })));
 r.get('/integrations/queue', P('settings.manage'), h((req, res) => {
   const w = req.query.status ? 'WHERE status=?' : '', p = req.query.status ? [req.query.status] : [];

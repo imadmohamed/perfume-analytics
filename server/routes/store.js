@@ -320,6 +320,7 @@ function recordPurchase(req, res, order, customer) { // idempotent: the event id
   return T.serverEvent(req, res, 'purchase', { eventId: order.event_id, props: { order_id: order.public_id, value: order.total, currency: order.currency, items, user: customer ? userHashes(req, customer) : undefined }, path: pathOf(req) });
 }
 function confirmToBuyer(order) { // confirmation email + SMS; a delivery problem must never fail the order
+  try { const oa = require('../services/orderAlert'); oa.queue(order); oa.send().catch(() => {}); } catch (e) { console.error('[order-alert]', e.message); }
   try {
     const a = JSON.parse(C.decrypt(order.ship_addr_enc) || '{}');
     if (automation.onOrderPlaced(order, order.customer_id, db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', order.id), { name: C.decrypt(order.ship_name_enc), ...a })) automation.processOutbox(5).catch(() => {});
