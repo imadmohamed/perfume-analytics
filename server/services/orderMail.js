@@ -35,7 +35,8 @@ function html(order, kind = 'order_confirmation') {
   const cod = order.payment_method === 'cod', contact = cfg.SMTP_USER || (cfg.MAIL_FROM.match(/<([^>]+)>/) || [])[1] || '';
   const row = (l, v, big) => `<tr><td style="${SANS};font-size:${big ? 17 : 15}px;color:#12313B;padding:${big ? '12px' : '4px'} 0 4px;${big ? 'font-weight:bold;border-top:1px solid #C3D6DC' : ''}">${l}</td><td align="right" style="${SANS};font-size:${big ? 19 : 15}px;color:${big ? '#C80363' : '#12313B'};padding:${big ? '12px' : '4px'} 0 4px;${big ? 'font-weight:bold;border-top:1px solid #C3D6DC' : ''}">${v}</td></tr>`;
 
-  const [head, text] = (COPY[kind] || COPY.order_confirmation).map((t) => t.replace('{n}', esc(first)));
+  const wait = require('./commerce').PREORDER.text;
+  const [head, text] = (order.preorder && kind === 'order_confirmation' ? [COPY.order_confirmation[0], `Your pre-order is paid and confirmed. We are now getting your perfume for you. Delivery takes <b>${wait}</b>. We will tell you when it is on its way.`] : COPY[kind] || COPY.order_confirmation).map((t) => t.replace('{n}', esc(first)));
   const button = (url, t, bg, pad) => `<tr><td align="center" style="padding:${pad}"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="${bg}"><a href="${esc(url)}" style="display:inline-block;padding:14px 30px;${SANS};font-size:16px;color:#FFFFFF;text-decoration:none">${t}</a></td></tr></table></td></tr>`;
 
   const itemRows = items.map((i) => `<tr>
@@ -59,7 +60,7 @@ ${done ? button(feedbackUrl(order), '&#9733; Give your feedback', '#C80363', '16
 <tr><td style="padding:14px 30px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${row('Subtotal', money(order.subtotal))}${order.discount ? row('Discount', '&minus;' + money(order.discount)) : ''}${row('Delivery', order.shipping ? money(order.shipping) : 'Free')}${row('Total', money(order.total), true)}</table></td></tr>
 <tr><td style="padding:18px 30px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
 <td valign="top" width="50%" style="padding-right:10px;${SANS};font-size:15px;line-height:22px;color:#12313B">${label(done ? 'Delivered to' : 'Delivery address')}${[name, addr.line1, addr.city, addr.country, phone].filter(Boolean).map(esc).join('<br>')}</td>
-<td valign="top" width="50%" style="padding-left:10px;${SANS};font-size:15px;line-height:22px;color:#12313B">${label('Payment')}${esc(PAY_LABEL[order.payment_method] || order.payment_method)}${cod && !done && !off ? `<br>Please keep ${money(order.total)} ready.` : ''}</td></tr></table></td></tr>
+<td valign="top" width="50%" style="padding-left:10px;${SANS};font-size:15px;line-height:22px;color:#12313B">${label('Payment')}${esc(PAY_LABEL[order.payment_method] || order.payment_method)}${cod && !done && !off ? `<br>Please keep ${money(order.total)} ready.` : ''}${order.preorder && !done && !off ? `<br>Pre-order: ${wait} delivery` : ''}</td></tr></table></td></tr>
 ${button(shop, done ? 'Shop again' : 'Visit our shop', '#1C5F6D', '14px 30px 30px')}
 <tr><td align="center" bgcolor="#F3F8F9" style="padding:22px 30px;${SANS};font-size:14px;line-height:21px;color:#4C6A74">Something not right? Reply to this email with your order number${contact ? `, or write to <a href="mailto:${esc(contact)}" style="color:#1C5F6D">${esc(contact)}</a>` : ''}.<div style="font-family:Georgia,serif;font-style:italic;color:#1C5F6D;padding-top:12px">Where Arabian scents meet Sri Lankan cinnamon</div></td></tr>
 </table></td></tr></table></body></html>`;

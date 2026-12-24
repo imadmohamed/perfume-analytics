@@ -31,6 +31,7 @@ const evItem = (p, qty) => ({ id: p.id, item_id: p.id, name: p.name, price: p.pr
 r.get('/products', h((req, res) => {
   const { q, category, family, gender, brand, note, sort, log } = req.query;
   let rows = db.all('SELECT * FROM products WHERE active=1').map(commerce.product);
+  if (req.query.preorder === '1') rows = rows.filter((p) => p.preorder); else if (!q) rows = rows.filter((p) => !p.preorder); // pre-order perfumes live on their own page; search finds both
   if (category) rows = rows.filter((p) => p.category === category);
   if (family) rows = rows.filter((p) => p.family === family);
   if (gender) rows = rows.filter((p) => p.gender === gender);
@@ -51,7 +52,7 @@ r.get('/products', h((req, res) => {
   res.json(out);
 }));
 r.get('/facets', h((req, res) => {
-  const ps = db.all('SELECT * FROM products WHERE active=1');
+  const ps = db.all('SELECT * FROM products WHERE active=1 AND preorder=0');
   const uniq = (f) => [...new Set(ps.map(f))].sort();
   res.json({ categories: uniq((p) => p.category), families: uniq((p) => p.family), brands: uniq((p) => p.brand), genders: uniq((p) => p.gender), currency: cur() });
 }));
@@ -87,7 +88,11 @@ r.post('/cart/items', h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=? AND active=1', req.body.product_id);
   if (!p) return res.status(404).json({ error: 'Product not found' });
   const existing = db.get('SELECT qty FROM cart_items WHERE cart_id=? AND product_id=?', c.id, p.id)?.qty || 0;
-  if (existing + qty > p.stock) return res.status(409).json({ error: p.stock ? `Only ${p.stock} left in stock` : 'Sold out' });
+  if (p.preorder && !payhere.enabled()) return res.status(409).json({ error: 'Pre-orders open soon, when card payment is ready' });
+  const inBag = commerce.cartView(c.id).items.filter((i) => i.product_id !== p.id);
+  if (inBag.some((i) => !!i.preorder !== !!p.preorder)) return res.status(409).json({ error: p.preorder ? 'Pre-order perfumes need their own order. Please finish or empty your bag first.' : 'Your bag has a pre-order perfume. Please finish that order first.' });
+  if (p.preorder && existing + qty > 10) return res.status(409).json({ error: 'You can pre-order up to 10 at a time' });
+  if (!p.preorder && existing + qty > p.stock) return res.status(409).json({ error: p.stock ? `Only ${p.stock} left in stock` : 'Sold out' });
   commerce.touchCart(c.id, c);
   db.run('INSERT INTO cart_items(cart_id,product_id,qty,price,added_at) VALUES(?,?,?,?,?) ON CONFLICT(cart_id,product_id) DO UPDATE SET qty=qty+excluded.qty, price=excluded.price', c.id, p.id, qty, p.price, Date.now());
   const ev = T.serverEvent(req, res, 'add_to_cart', { productId: p.id, props: { items: [{ product_id: p.id, name: p.name, qty, price: p.price }], value: p.price * qty, currency: cur() }, path: pathOf(req) });
@@ -95,7 +100,7 @@ r.post('/cart/items', h((req, res) => {
 }));
 const setQty = (req, res, rawQty) => {
   const c = cartCtx(req, res), qty = Math.max(0, Math.min(10, parseInt(rawQty) || 0));
-  const it = db.get('SELECT i.*, p.stock, p.name, p.category, p.brand FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? AND i.product_id=?', c.id, req.params.pid);
+  const it = db.get('SELECT i.*, CASE WHEN p.preorder THEN 10 ELSE p.stock END stock, p.name, p.category, p.brand FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? AND i.product_id=?', c.id, req.params.pid);
   if (!it) return res.status(404).json({ error: 'Item not in cart' });
   if (qty > it.stock) return res.status(409).json({ error: `Only ${it.stock} left in stock` });
   commerce.touchCart(c.id, c);
@@ -253,6 +258,9 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
   if (!addr.line1 || !addr.city) return res.status(400).json({ error: 'Delivery address is required' });
   if (!['cod', 'card_hosted'].includes(b.payment_method)) return res.status(400).json({ error: 'Choose a payment method' });
   const card = b.payment_method === 'card_hosted';
+  if (view.mixed) return res.status(409).json({ error: 'Pre-order perfumes need their own order. Please remove them or the other items from your bag.' });
+  if (view.preorder && !card) return res.status(400).json({ error: 'Pre-order perfumes are paid by card only. Cash on delivery is not available for them.' });
+  if (view.preorder && !payhere.enabled()) return res.status(400).json({ error: 'Pre-orders open soon, when card payment is ready.' });
   if (card && !payhere.enabled()) return res.status(400).json({ error: 'Card payment is not available yet. Please choose cash on delivery.' });
   const loggedIn = crm.currentCustomer(req);
   const phone = C.normPhone(b.phone || (loggedIn?.phone_enc ? C.decrypt(loggedIn.phone_enc) : ''));
@@ -263,8 +271,8 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
   try {
     result = db.tx(() => {
       for (const it of view.items) { // re-check stock under the write lock, then decrement (inventory module)
-        const p = db.get('SELECT stock, name FROM products WHERE id=?', it.product_id);
-        if (!p || p.stock < it.qty) throw crm.httpErr(409, `${p?.name || 'An item'} is no longer available in that quantity`);
+        const p = db.get('SELECT stock, name, preorder FROM products WHERE id=?', it.product_id);
+        if (!p || (!p.preorder && p.stock < it.qty)) throw crm.httpErr(409, `${p?.name || 'An item'} is no longer available in that quantity`);
       }
       let customerRow = loggedIn;
       let created = false;
@@ -279,15 +287,15 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
       const cart = db.get('SELECT * FROM carts WHERE id=?', c.id);
       const f = attr?.first, l = attr?.last, n = attr?.lastNonDirect;
       const o = db.run(`INSERT INTO orders(public_id,customer_id,visitor_id,session_id,cart_id,created_at,status,subtotal,shipping,total,currency,payment_method,ship_name_enc,ship_addr_enc,ship_phone_enc,event_id,
-          ft_source,ft_medium,ft_campaign,ft_channel,lt_source,lt_medium,lt_campaign,lt_channel,lnd_source,lnd_medium,lnd_campaign,lnd_channel,device_type,via_reminder)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          ft_source,ft_medium,ft_campaign,ft_channel,lt_source,lt_medium,lt_campaign,lt_channel,lnd_source,lnd_medium,lnd_campaign,lnd_channel,device_type,via_reminder,preorder)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         pub, customerRow.id, v?.id || null, attr?.session?.id || null, c.id, Date.now(), card ? 'awaiting_payment' : 'confirmed', view.subtotal, view.shipping, view.total, view.currency, b.payment_method,
         C.encrypt(String(b.name || C.decrypt(customerRow.name_enc) || '').slice(0, 100)), C.encrypt(JSON.stringify({ line1: String(addr.line1).slice(0, 120), city: String(addr.city).slice(0, 60), country: String(addr.country || '').slice(0, 60) })), C.encrypt(phone), 'purchase_' + pub,
         f?.source || null, f?.medium || null, f?.campaign || null, f?.channel || null, l?.source || null, l?.medium || null, l?.campaign || null, l?.channel || null, n?.source || null, n?.medium || null, n?.campaign || null, n?.channel || null,
-        attr?.session?.device_type || null, cart?.reminders_sent > 0 ? 1 : 0);
+        attr?.session?.device_type || null, cart?.reminders_sent > 0 ? 1 : 0, view.preorder ? 1 : 0);
       for (const it of view.items) {
-        db.run('INSERT INTO order_items(order_id,product_id,name,qty,price) VALUES(?,?,?,?,?)', o.lastInsertRowid, it.product_id, it.name, it.qty, it.price);
-        db.run('UPDATE products SET stock=stock-? WHERE id=?', it.qty, it.product_id);
+        db.run('INSERT INTO order_items(order_id,product_id,name,qty,price,preorder) VALUES(?,?,?,?,?,?)', o.lastInsertRowid, it.product_id, it.name, it.qty, it.price, it.preorder ? 1 : 0);
+        if (!it.preorder) db.run('UPDATE products SET stock=stock-? WHERE id=?', it.qty, it.product_id);
       }
       db.run("UPDATE carts SET status='converted', updated_at=?, recovered_after_reminder=? WHERE id=?", Date.now(), cart?.reminders_sent > 0 ? 1 : 0, c.id);
       db.run("UPDATE checkouts SET status='completed', updated_at=? WHERE cart_id=? AND status IN ('started','abandoned')", Date.now(), c.id);
@@ -339,7 +347,7 @@ r.get('/orders/:pid', h((req, res) => {
   if (o.payment_method === 'card_hosted' && o.payment_status === 'paid') recordPurchase(req, res, o, db.get('SELECT * FROM customers WHERE id=?', o.customer_id));
   let user;
   if (v?.consent_marketing && o.customer_id) { const c = db.get('SELECT * FROM customers WHERE id=?', o.customer_id); user = c && userHashes(req, c); }
-  res.json({ order_id: o.public_id, total: o.total, currency: o.currency, status: o.status, items, payment_method: o.payment_method,
+  res.json({ order_id: o.public_id, total: o.total, currency: o.currency, status: o.status, items, payment_method: o.payment_method, preorder_time: o.preorder ? commerce.PREORDER.text : undefined,
     event: { id: o.event_id, name: 'purchase', transaction_id: o.public_id, value: o.total, currency: o.currency, items, user } });
 }));
 

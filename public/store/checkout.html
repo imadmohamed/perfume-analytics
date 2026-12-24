@@ -16,15 +16,15 @@ layout();
     <label class="f" for="line1">Address</label><input class="t" id="line1" name="line1" autocomplete="address-line1" required>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="f" for="city">City</label><input class="t" id="city" autocomplete="address-level2" placeholder="Colombo" required></div><div><label class="f" for="country">Country</label><input class="t" id="country" autocomplete="country-name" value="Sri Lanka"></div></div>
     <h3 style="margin-top:22px">Payment</h3>
-    <div data-pa-block class="pa-block"><label class="chk"><input type="radio" name="pm" value="cod" checked> <span>Cash on delivery</span></label>
-    ${s.card_enabled ? `<label class="chk"><input type="radio" name="pm" value="card_hosted"> <span>Pay by card <span class="muted">(you enter your card on PayHere's secure page; this site never sees it)</span></span></label>` : ''}</div>
+    <div data-pa-block class="pa-block">${c.preorder ? `<div class="panel wait" style="margin-bottom:12px"><b>This is a pre-order. Delivery takes ${c.preorder_time}</b> after you pay. Card payment only, no cash on delivery.</div>` : '<label class="chk"><input type="radio" name="pm" value="cod" checked> <span>Cash on delivery</span></label>'}
+    ${s.card_enabled ? `<label class="chk"><input type="radio" name="pm" value="card_hosted" ${c.preorder ? 'checked' : ''}> <span>Pay by card <span class="muted">(you enter your card on PayHere's secure page; this site never sees it)</span></span></label>` : c.preorder ? '<p class="err">Pre-orders open soon, when card payment is ready.</p>' : ''}</div>
     <h3 style="margin-top:22px">Stay in touch <span class="muted" style="font-size:14px">(optional)</span></h3>
     <p class="muted sans" style="font-size:13px">Order updates are always sent. Marketing only if you tick a box. Withdraw any time.</p>
     <label class="chk"><input type="checkbox" id="c-email"> Email me offers, new arrivals and bag reminders</label>
     <label class="chk"><input type="checkbox" id="c-sms"> SMS me offers and reminders</label>
     <label class="chk"><input type="checkbox" id="c-wa"> WhatsApp me offers and reminders</label>
     <label class="chk"><input type="checkbox" id="c-ads"> Allow my hashed details to be used to show me relevant ads</label>
-    <div class="err" id="err" role="alert"></div><button class="btn gold" style="width:100%;margin-top:10px" id="pay">Place order · ${money(c.total, c.currency)}</button></form>
+    <div class="err" id="err" role="alert"></div><button class="btn gold" style="width:100%;margin-top:10px" id="pay" ${c.preorder && !s.card_enabled ? 'disabled' : ''}>${c.preorder ? 'Pay by card' : 'Place order'} · ${money(c.total, c.currency)}</button></form>
     <div class="panel"><h3>Your bag</h3>${c.items.map((i) => `<div class="sum"><span>${i.qty} × ${esc(i.name)}</span><span>${money(i.line, c.currency)}</span></div>`).join('')}<div class="sum"><span>Delivery</span><span>${c.shipping ? money(c.shipping, c.currency) : 'Free'}</span></div><div class="sum tot"><span>Total</span><span>${money(c.total, c.currency)}</span></div></div>`;
   let sent = false; $('#f').addEventListener('change', () => { if (!sent) { sent = true; api('/checkout/progress', { method: 'POST', body: { step: 'details' } }).catch(() => {}); } });
   $('#f').onsubmit = async (e) => {

@@ -28,7 +28,7 @@ function layout(active) {
   document.body.insertAdjacentHTML('afterbegin', `<header class="top"><div class="in">
     <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">${ICON.menu}</button>
     <a class="logo" href="/" data-pa-id="logo" aria-label="Ceylon Dusk home"><img src="/brand/logo.svg" alt="Ceylon Dusk" width="297" height="34"></a>
-    <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/?family=Oud"${on('/?family=Oud')} data-pa-id="nav-oud">Oud</a><a href="/?category=Gift%20Sets" data-pa-id="nav-gifts">Gifts</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
+    <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/?family=Oud"${on('/?family=Oud')} data-pa-id="nav-oud">Oud</a><a href="/?category=Gift%20Sets" data-pa-id="nav-gifts">Gifts</a><a href="/preorder"${on('/preorder')} data-pa-id="nav-preorder">Pre-order</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
     <div class="icons"><button id="searchbtn" aria-label="Search" aria-expanded="false" data-pa-id="nav-search">${ICON.search}</button>
       <a href="/account" aria-label="Account" data-pa-id="nav-account">${ICON.user}</a><a class="hide-m" href="/wishlist" aria-label="Wishlist" data-pa-id="nav-wishlist">${ICON.heart}</a>
       <a href="/cart" aria-label="Bag" data-pa-id="nav-bag">${ICON.bag}<span class="bagcount" id="bagcount" data-n="0">0</span></a></div>
@@ -78,9 +78,9 @@ function card(p) {
   const w = wished.has(p.id), id = esc(p.id);
   return `<article class="card" data-pid="${id}">
     <div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph ${picsOf(p).length > 1 ? 'multi' : ''}" ${picsOf(p).length > 1 ? 'data-slides' : ''}>${imgTags(p)}</div></a>
-      ${p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
+      ${p.preorder ? '<span class="soldout">Pre-order</span>' : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
       <button class="heart ${w ? 'on' : ''}" data-act="wish" data-pa-id="wish-${id}" aria-label="Wishlist" aria-pressed="${w}">${w ? '♥' : '♡'}</button>
-      ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">Add to bag</button>` : `<a class="quick" href="/product/${id}">Notify me</a>`}</div>
+      ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">${p.preorder ? 'Pre-order' : 'Add to bag'}</button>` : `<a class="quick" href="/product/${id}">${p.preorder ? 'Opens soon' : 'Notify me'}</a>`}</div>
     <div class="cap"><a href="/product/${id}">${esc(p.name)}</a><span class="price">${money(p.price, p.currency)}</span></div>
     <div class="sub">${esc(p.family)} · ${esc(p.size_ml)} ml</div></article>`;
 }

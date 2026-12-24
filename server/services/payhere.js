@@ -55,7 +55,7 @@ function expireUnpaid(now = Date.now()) {
     if (o.payment_status === 'pending' && o.created_at > now - 86400000) continue;
     db.tx(() => {
       if (!db.run("UPDATE orders SET status='cancelled' WHERE id=? AND status='awaiting_payment'", o.id).changes) return;
-      for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=?', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id);
+      for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=? AND preorder=0', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id);
       n++;
     });
   }

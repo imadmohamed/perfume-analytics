@@ -4,6 +4,7 @@ const C = require('../crypto');
 const cfg = require('../config');
 const S = require('./settings');
 const scoring = require('./scoring');
+const payhere = require('./payhere');
 
 const BASKET = 'pa_basket'; // strictly-necessary cookie: keeps the cart/wishlist across pages. Contains a random id only.
 const parse = (j) => { try { return JSON.parse(j || '[]'); } catch { return []; } };
@@ -23,10 +24,13 @@ function newBasket(res) {
 }
 
 const galleryOf = (p) => { const a = parse(p.images).filter((x) => typeof x === 'string'); if (!a.length && p.image_url) a.push(p.image_url); return a.length ? a : [`/img/${p.id}.svg`]; };
+// Pre-order perfumes are bought for the customer after payment: card only, no shelf stock, and never in one bag with stocked perfumes.
+const PREORDER = { text: '10 to 15 days', max_days: 15 };
 const product = (p) => p && ({
+  preorder: !!p.preorder, preorder_open: !!p.preorder && payhere.enabled(),
   id: p.id, sku: p.sku, name: p.name, brand: p.brand, category: p.category, gender: p.gender, family: p.family,
   notes: { top: parse(p.top_notes), heart: parse(p.heart_notes), base: parse(p.base_notes) },
-  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
+  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, in_stock: p.preorder ? payhere.enabled() : p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
 });
 
 // Sri Lanka delivery rules (LKR)
@@ -35,10 +39,11 @@ const toLkr = (aed) => Math.round((aed * 80) / 100) * 100; // demo catalogue was
 
 function cartView(cartId) {
   const cart = db.get('SELECT * FROM carts WHERE id=?', cartId);
-  const items = cart ? db.all(`SELECT i.product_id, i.qty, i.price, p.name, p.brand, p.stock, p.hue, p.currency, p.image_url, p.images FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? ORDER BY i.added_at`, cartId) : [];
+  const items = cart ? db.all(`SELECT i.product_id, i.qty, i.price, p.name, p.brand, CASE WHEN p.preorder THEN 10 ELSE p.stock END stock, p.preorder, p.hue, p.currency, p.image_url, p.images FROM cart_items i JOIN products p ON p.id=i.product_id WHERE i.cart_id=? ORDER BY i.added_at`, cartId) : [];
   const subtotal = items.reduce((a, x) => a + x.qty * x.price, 0);
   const shipping = items.length ? (subtotal >= FREE_DELIVERY_OVER ? 0 : DELIVERY_FEE) : 0;
   return {
+    preorder: items.some((x) => x.preorder), mixed: new Set(items.map((x) => !!x.preorder)).size > 1, preorder_time: PREORDER.text,
     id: cartId, status: cart?.status || 'open', currency: S.get('currency'),
     items: items.map((x) => ({ ...x, line: x.qty * x.price, image: galleryOf({ id: x.product_id, images: x.images, image_url: x.image_url })[0] })),
     count: items.reduce((a, x) => a + x.qty, 0), subtotal, shipping, total: subtotal + shipping, free_delivery_over: FREE_DELIVERY_OVER,
@@ -58,7 +63,7 @@ function touchCart(cartId, { visitorId, customerId }) {
 
 // Personalised recommendations from decayed fragrance-family / note / category affinities.
 function recommend(owners, n = 4, excludeIds = []) {
-  const prods = db.all('SELECT * FROM products WHERE active=1 AND stock>0');
+  const prods = db.all('SELECT * FROM products WHERE active=1 AND stock>0 AND preorder=0');
   const aff = new Map();
   for (const [t, id] of owners) for (const dim of ['family', 'category', 'brand', 'note']) for (const a of scoring.topAffinities(t, id, dim, 12)) aff.set(dim + '|' + a.key, (aff.get(dim + '|' + a.key) || 0) + a.score);
   const sold = new Map(db.all('SELECT product_id, SUM(qty) q FROM order_items GROUP BY product_id').map((r) => [r.product_id, r.q]));
@@ -153,4 +158,4 @@ function bottleSvg(p) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 375"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f1f1"/><stop offset="1" stop-color="#d6d6d6"/></linearGradient><linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="hsl(${h},35%,92%)" stop-opacity=".95"/><stop offset=".55" stop-color="hsl(${h},45%,84%)" stop-opacity=".9"/><stop offset="1" stop-color="hsl(${h},50%,70%)" stop-opacity=".95"/></linearGradient><radialGradient id="cap" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#2f8798"/><stop offset="1" stop-color="#0a3540"/></radialGradient><filter id="bl"><feGaussianBlur stdDeviation="7"/></filter></defs><rect width="300" height="375" fill="url(#bg)"/><ellipse cx="176" cy="318" rx="74" ry="11" fill="#000" opacity=".22" filter="url(#bl)"/><rect x="92" y="150" width="116" height="164" rx="5" fill="url(#gl)" stroke="#fff" stroke-opacity=".75"/><rect x="100" y="260" width="100" height="46" fill="hsl(${h},55%,60%)" opacity=".28"/><rect x="112" y="190" width="76" height="66" fill="#fff" fill-opacity=".92"/><text x="150" y="206" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="6.5" letter-spacing="1.6" fill="#555">${x(String(p?.brand || 'MAISON OUD').toUpperCase())}</text>${label}<rect x="136" y="138" width="28" height="14" fill="#cfd9dc"/><rect x="136" y="144" width="28" height="4" fill="#EB0474"/><path d="M122 138v-24a28 28 0 0 1 56 0v24z" fill="url(#cap)"/></svg>`;
 }
 
-module.exports = { ownPath, fixPictureLinks, galleryOf, BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };
+module.exports = { PREORDER, ownPath, fixPictureLinks, galleryOf, BASKET, ensureBasket, newBasket, product, cartView, touchCart, recommend, seedProducts, bottleSvg, parse };

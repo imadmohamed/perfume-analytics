@@ -72,19 +72,30 @@ function productPage(id) {
   const price = money(p), about = String(p.description || '').replace(/\s+/g, ' ').trim(), url = `${origin()}/product/${encodeURIComponent(p.id)}`, rv = require('./reviews').forProduct(p.id);
   const photos = p.images.filter((u) => !u.startsWith('/img/')).map(abs);
   const data = ld({ '@type': 'Product', name: `${fullName(p)} ${p.size_ml} ml`, description: about || undefined, image: photos.length ? photos : undefined, sku: p.sku || undefined, brand: { '@type': 'Brand', name: p.brand },
-    offers: { '@type': 'Offer', url, price: p.price, priceCurrency: p.currency, itemCondition: 'https://schema.org/NewCondition', availability: 'https://schema.org/' + (p.in_stock ? 'InStock' : 'OutOfStock'), seller: { '@type': 'Organization', name: 'Ceylon Dusk' } },
+    offers: { '@type': 'Offer', url, price: p.price, priceCurrency: p.currency, itemCondition: 'https://schema.org/NewCondition', availability: 'https://schema.org/' + (!p.in_stock ? 'OutOfStock' : p.preorder ? 'PreOrder' : 'InStock'), seller: { '@type': 'Organization', name: 'Ceylon Dusk' } },
     ...(rv.count ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: rv.average, reviewCount: rv.count }, review: rv.list.slice(0, 5).map((r) => ({ '@type': 'Review', author: { '@type': 'Person', name: r.name }, datePublished: new Date(r.date).toISOString().slice(0, 10), reviewRating: { '@type': 'Rating', ratingValue: r.rating }, reviewBody: r.text || undefined })) } : {}) });
   const notes = [['Top', p.notes.top], ['Heart', p.notes.heart], ['Base', p.notes.base]].filter((n) => n[1].length).map(([t, a]) => `<p>${t} notes: ${a.map(esc).join(', ')}</p>`).join('');
   return withTags(page('product.html'), { title: p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.name} by ${p.brand}`, tab: `${fullName(p)} ${p.size_ml} ml price in Sri Lanka · Ceylon Dusk`, type: 'product', price: p.price, currency: p.currency, image: imageFor(p), url,
-    desc: [price, `${p.size_ml} ml`, p.in_stock ? '' : 'Sold out'].filter(Boolean).join(' · ') + (about ? `. ${about.length > 140 ? about.slice(0, 139).trimEnd() + '…' : about}` : ''),
+    desc: [price, `${p.size_ml} ml`, p.preorder ? `Pre-order, ${commerce.PREORDER.text}` : p.in_stock ? '' : 'Sold out'].filter(Boolean).join(' · ') + (about ? `. ${about.length > 140 ? about.slice(0, 139).trimEnd() + '…' : about}` : ''),
     extra: data + crumbs(['Shop', '/'], [p.name, `/product/${encodeURIComponent(p.id)}`]),
-    fill: { VIEW: `<div><h1>${esc(p.name)}</h1><p>${esc(p.brand)} · ${esc(p.size_ml)} ml · ${esc(price)}</p><p>${esc(about)}</p>${notes}</div>`, POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
+    fill: { VIEW: `<div><h1>${esc(p.name)}</h1><p>${esc(p.brand)} · ${esc(p.size_ml)} ml · ${esc(price)}${p.preorder ? ` · Pre-order, delivery in ${commerce.PREORDER.text}, card payment only` : ''}</p><p>${esc(about)}</p>${notes}</div>`, POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
 }
 function homePage() {
-  const list = db.all('SELECT * FROM products WHERE active=1 ORDER BY name LIMIT 60').map(commerce.product), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
+  const list = db.all('SELECT * FROM products WHERE active=1 AND preorder=0 ORDER BY name LIMIT 60').map(commerce.product), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
   return withTags(page('index.html'), { title: 'Perfumes', tab: 'Arabian Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, desc,
     extra: ld({ '@type': 'OnlineStore', name: 'Ceylon Dusk', url: origin() + '/', logo: LOGO(), slogan: 'Where Arabian scents meet Sri Lankan cinnamon', areaServed: 'LK', ...(cfg.SMTP_USER ? { email: cfg.SMTP_USER } : {}) }) + ld({ '@type': 'WebSite', name: 'Ceylon Dusk', url: origin() + '/' }),
     fill: { GRID: list.map((p) => `<article><a href="/product/${encodeURIComponent(p.id)}">${esc(fullName(p))}</a> ${esc(money(p))}</article>`).join(''), POSTS: postRow(blog.live(3), 'From our blog') } });
+}
+// ---------- pre-order ----------
+function preorderPage() {
+  const list = db.all('SELECT * FROM products WHERE active=1 AND preorder=1 ORDER BY name').map(commerce.product), open = require('./payhere').enabled(), t = commerce.PREORDER.text;
+  const main = `<main><h1>Pre-order</h1><p class="lead">Perfumes we do not keep in stock. You pay by card, we get the bottle for you, and it reaches you in ${t}.</p>
+<ol class="steps"><li><b>Choose and pay by card</b>Cash on delivery is not available for pre-orders.</li><li><b>We get your perfume</b>You receive an email and SMS confirmation.</li><li><b>Delivered in ${t}</b>We count from the day you pay.</li></ol>
+${open || !list.length ? '' : '<p class="panel wait"><b>Pre-orders open soon.</b> We are getting card payment ready.</p>'}
+<div class="grid" id="grid">${list.map((p) => `<article><a href="/product/${encodeURIComponent(p.id)}">${esc(fullName(p))}</a> ${esc(money(p))}</article>`).join('')}</div>${list.length ? '' : '<p class="panel">The first pre-order perfumes are coming soon. <a href="/">See what is in stock now</a></p>'}</main>`;
+  const js = "layout();(async()=>{await loadWishlist();bindCards(document.body);const r=await api('/products?preorder=1');$('#grid').innerHTML=r.products.map(card).join('')})();";
+  return withTags(shell(main).replace('layout();', () => js), { title: 'Pre-order perfumes', tab: 'Pre-order Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/preorder', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`,
+    desc: `Pre-order Arabian perfumes in Sri Lanka. Pay by card and get your bottle delivered in ${t}.`, extra: list.length ? crumbs(['Shop', '/'], ['Pre-order', '/preorder']) : '<meta name="robots" content="noindex">' });
 }
 // ---------- blog ----------
 const shell = (main) => page('order.html').replace(/<title>[\s\S]*?<\/title>/, '<title></title>').replace(/<meta name="pa-path"[^>]*>/, '').replace(/<body>[\s\S]*/, () => `<body>${main}\n<script src="/store.js"></script><script>layout();</script><script src="/tracker.js" defer></script></body></html>`);
@@ -106,6 +117,6 @@ const robots = () => `User-agent: *\n${['/checkout', '/cart', '/account', '/orde
 function sitemap() {
   const u = (loc, mod, pics = []) => `<url><loc>${esc(origin() + loc)}</loc>${mod ? `<lastmod>${day(mod)}</lastmod>` : ''}${pics.map((i) => `<image:image><image:loc>${esc(abs(i))}</image:loc></image:image>`).join('')}</url>`;
   const posts = blog.live(5000);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${u('/')}${db.all('SELECT * FROM products WHERE active=1').map(commerce.product).map((p) => u('/product/' + encodeURIComponent(p.id), 0, p.images.filter((x) => !x.startsWith('/img/')))).join('')}${posts.length ? u('/blog', posts[0].publish_at) : ''}${posts.map((p) => u('/blog/' + p.slug, Math.max(p.publish_at, p.updated_at || 0), p.cover ? [p.cover] : [])).join('')}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${u('/')}${db.get('SELECT 1 x FROM products WHERE active=1 AND preorder=1') ? u('/preorder') : ''}${db.all('SELECT * FROM products WHERE active=1').map(commerce.product).map((p) => u('/product/' + encodeURIComponent(p.id), 0, p.images.filter((x) => !x.startsWith('/img/')))).join('')}${posts.length ? u('/blog', posts[0].publish_at) : ''}${posts.map((p) => u('/blog/' + p.slug, Math.max(p.publish_at, p.updated_at || 0), p.cover ? [p.cover] : [])).join('')}</urlset>`;
 }
-module.exports = { exists, productPage, homePage, jpeg, blogPage, postPage, robots, sitemap };
+module.exports = { preorderPage, exists, productPage, homePage, jpeg, blogPage, postPage, robots, sitemap };

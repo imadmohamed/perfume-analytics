@@ -194,7 +194,7 @@ r.get('/products', P('analytics.read'), h((req, res) => {
   const views = stat('view_item'), atc = stat('add_to_cart'), wish = stat('add_to_wishlist');
   const sold = Object.fromEntries(db.all("SELECT i.product_id p, SUM(i.qty) q, SUM(i.qty*i.price) r FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.created_at BETWEEN ? AND ? AND o.status NOT IN ('cancelled','awaiting_payment') GROUP BY i.product_id", ...W).map((x) => [x.p, x]));
   const waiting = Object.fromEntries(db.all('SELECT product_id p, COUNT(*) n FROM back_in_stock WHERE notified_at IS NULL GROUP BY product_id').map((x) => [x.p, x.n]));
-  const rows = db.all('SELECT * FROM products ORDER BY name').map((p) => ({ id: p.id, name: p.name, family: p.family, category: p.category, price: p.price, stock: p.stock, active: !!p.active, views: views[p.id] || 0, add_to_cart: atc[p.id] || 0, wishlist: wish[p.id] || 0, units_sold: sold[p.id]?.q || 0, revenue: sold[p.id]?.r || 0, view_to_cart: pct(atc[p.id] || 0, views[p.id] || 0), waiting_back_in_stock: waiting[p.id] || 0 }));
+  const rows = db.all('SELECT * FROM products ORDER BY name').map((p) => ({ id: p.id, name: p.name, family: p.family, category: p.category, price: p.price, stock: p.stock, preorder: !!p.preorder, active: !!p.active, views: views[p.id] || 0, add_to_cart: atc[p.id] || 0, wishlist: wish[p.id] || 0, units_sold: sold[p.id]?.q || 0, revenue: sold[p.id]?.r || 0, view_to_cart: pct(atc[p.id] || 0, views[p.id] || 0), waiting_back_in_stock: waiting[p.id] || 0 }));
   if (req.query.format === 'csv') return sendCsv(req, res, rows, ['id', 'name', 'family', 'category', 'price', 'stock', 'views', 'add_to_cart', 'wishlist', 'units_sold', 'revenue', 'view_to_cart', 'waiting_back_in_stock'], 'products');
   res.json(rows);
 }));
@@ -216,6 +216,7 @@ function productFields(b, cur = {}) {
     for (const u of imgs) if (!/^https:\/\/[^\s"'<>]{4,500}$/.test(u) && !/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(u) && !/^\/brand\/products\/[a-z0-9-]{1,80}\.(jpg|png|webp)$/.test(u)) bad('Each picture must be an uploaded file or a link starting with https://');
     f.images = JSON.stringify(imgs); f.image_url = imgs[0] || null;
   } else { f.images = cur.images || null; f.image_url = cur.image_url || null; }
+  f.preorder = b.preorder === undefined ? (cur.preorder ?? 0) : (b.preorder ? 1 : 0);
   f.active = b.active === undefined ? (cur.active ?? 1) : (b.active ? 1 : 0);
   return f;
 }
@@ -234,8 +235,8 @@ r.post('/products', P('inventory.manage'), h((req, res) => {
   const f = productFields(req.body || {});
   let id = slug(req.body?.id || f.name); if (!id) return res.status(400).json({ error: 'Invalid name' });
   if (db.get('SELECT 1 x FROM products WHERE id=?', id)) { let n = 2; while (db.get('SELECT 1 x FROM products WHERE id=?', `${id}-${n}`)) n++; id = `${id}-${n}`; }
-  db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at,image_url,images) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    id, f.sku || id.toUpperCase(), f.name, f.brand, f.category || 'Unisex', f.gender || 'Unisex', f.family || 'Woody', f.top_notes || '[]', f.heart_notes || '[]', f.base_notes || '[]', f.price, S.get('currency'), f.size_ml, f.stock, f.hue, f.description || '', f.active, Date.now(), f.image_url, f.images);
+  db.run('INSERT INTO products(id,sku,name,brand,category,gender,family,top_notes,heart_notes,base_notes,price,currency,size_ml,stock,hue,description,active,created_at,image_url,images,preorder) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    id, f.sku || id.toUpperCase(), f.name, f.brand, f.category || 'Unisex', f.gender || 'Unisex', f.family || 'Woody', f.top_notes || '[]', f.heart_notes || '[]', f.base_notes || '[]', f.price, S.get('currency'), f.size_ml, f.stock, f.hue, f.description || '', f.active, Date.now(), f.image_url, f.images, f.preorder);
   A.audit(req.admin, 'create_product', id, { name: f.name, price: f.price, stock: f.stock }); res.json({ ok: true, id });
 }));
 r.delete('/products/:id', P('inventory.manage'), h((req, res) => {
@@ -252,8 +253,8 @@ r.delete('/products/:id', P('inventory.manage'), h((req, res) => {
 r.put('/products/:id', P('inventory.manage'), h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=?', req.params.id); if (!p) return res.status(404).json({ error: 'Not found' });
   const f = productFields(req.body || {}, p);
-  db.run('UPDATE products SET sku=?,name=?,brand=?,category=?,gender=?,family=?,top_notes=?,heart_notes=?,base_notes=?,price=?,size_ml=?,stock=?,hue=?,description=?,active=?,image_url=?,images=? WHERE id=?',
-    f.sku, f.name, f.brand, f.category, f.gender, f.family, f.top_notes, f.heart_notes, f.base_notes, f.price, f.size_ml, f.stock, f.hue, f.description, f.active, f.image_url, f.images, p.id);
+  db.run('UPDATE products SET sku=?,name=?,brand=?,category=?,gender=?,family=?,top_notes=?,heart_notes=?,base_notes=?,price=?,size_ml=?,stock=?,hue=?,description=?,active=?,image_url=?,images=?,preorder=? WHERE id=?',
+    f.sku, f.name, f.brand, f.category, f.gender, f.family, f.top_notes, f.heart_notes, f.base_notes, f.price, f.size_ml, f.stock, f.hue, f.description, f.active, f.image_url, f.images, f.preorder, p.id);
   let notified = 0; if (p.stock <= 0 && f.stock > 0) notified = automation.onRestock(p.id);
   A.audit(req.admin, 'edit_product', p.id, { stock: f.stock, price: f.price }); res.json({ ok: true, back_in_stock_notifications_queued: notified });
 }));
@@ -264,7 +265,7 @@ const sentOf = (pid, ch) => db.all("SELECT id, kind, status, error, sent_at FROM
 const smsOf = (pid) => sentOf(pid, 'sms'), mailOf = (pid) => sentOf(pid, 'email');
 function orderRow(o) {
   const a = o.ship_addr_enc ? JSON.parse(C.decrypt(o.ship_addr_enc) || '{}') : {};
-  return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref,
+  return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref, preorder: !!o.preorder, due_by: o.preorder && o.paid_at && !['delivered', 'cancelled'].includes(o.status) ? o.paid_at + require('../services/commerce').PREORDER.max_days * 864e5 : null,
     name: o.ship_name_enc ? C.decrypt(o.ship_name_enc) : '', phone: o.ship_phone_enc ? C.decrypt(o.ship_phone_enc) : '', address: [a.line1, a.city, a.country].filter(Boolean).join(', '),
     customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id), mail: mailOf(o.public_id) };
 }
@@ -283,7 +284,7 @@ r.put('/orders/:pid/status', P('inventory.manage'), h(async (req, res) => {
     if (o.status === 'cancelled') return { code: 409, error: 'A cancelled order cannot be reopened. Ask the customer to order again.' };
     if (o.status === 'awaiting_payment' && to !== 'cancelled') return { code: 409, error: 'This card order is not paid yet. It becomes Confirmed by itself when PayHere reports the payment.' };
     db.run('UPDATE orders SET status=? WHERE id=?', to, o.id);
-    if (to === 'cancelled') for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=?', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id); // goods go back on the shelf
+    if (to === 'cancelled') for (const i of db.all('SELECT product_id, qty FROM order_items WHERE order_id=? AND preorder=0', o.id)) db.run('UPDATE products SET stock=stock+? WHERE id=?', i.qty, i.product_id); // goods go back on the shelf
     A.audit(req.admin, 'order_status', o.public_id, { from: o.status, to }); return { ok: true };
   });
   if (out.code) return res.status(out.code).json({ error: out.error });

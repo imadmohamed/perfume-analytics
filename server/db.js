@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS job_runs (name TEXT PRIMARY KEY, last_run INTEGER, la
 `);
 try { db.exec('ALTER TABLE admin_users ADD COLUMN phone_enc TEXT'); } catch (e) { /* already there */ }
 for (const c of ['payment_status TEXT', 'payment_ref TEXT', 'paid_at INTEGER']) try { raw.exec('ALTER TABLE orders ADD COLUMN ' + c); } catch { /* column already exists */ }
+for (const t of ['products', 'orders', 'order_items']) try { raw.exec(`ALTER TABLE ${t} ADD COLUMN preorder INTEGER DEFAULT 0`); } catch { /* column already exists */ }
 try { raw.exec('ALTER TABLE products ADD COLUMN image_url TEXT'); } catch { /* column already exists */ }
 try { raw.exec('ALTER TABLE products ADD COLUMN images TEXT'); } catch { /* column already exists */ }
 

@@ -141,3 +141,8 @@ h1{color:var(--teal)}table.cart th{color:var(--blue)}
 .article .tw{overflow-x:auto;margin:0 0 20px}.article table{border-collapse:collapse;width:100%;font-size:16px}.article th,.article td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}.article th{font-weight:500;color:var(--teal)}
 .buy{margin-top:34px;display:grid;gap:12px}.shopit{display:flex;gap:18px;align-items:center;border:1px solid var(--line);padding:14px;text-decoration:none;font:15px/1.6 var(--sans)}.shopit img{width:84px;height:104px;object-fit:cover}.shopit b{display:block;font-size:18px;font-weight:500;color:var(--teal)}.shopit i{display:block;font-style:normal;color:#C4035F;text-decoration:underline}
 @media(max-width:820px){.article h1{font-size:28px}.posts-sec{margin-top:50px}}
+
+/* pre-order */
+.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:0 0 40px;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.steps li{counter-increment:s;font:15px/1.5 var(--sans)}.steps b{display:block;font-weight:500;font-size:17px;color:var(--teal);margin-bottom:4px}.steps b::before{content:counter(s) '. '}
+.wait{font:15px/1.55 var(--sans)}.wait b{font-weight:600;color:var(--teal)}.panel.wait{background:#e9f3f6}
+@media(max-width:820px){.steps{grid-template-columns:1fr;gap:16px;margin-bottom:28px}}
