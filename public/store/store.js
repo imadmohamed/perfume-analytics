@@ -91,7 +91,7 @@ function bindNotes() { $$('.nscroll').forEach((e) => { const f = () => { const r
 function bindBlog() {
   const box = $('.bslide'); if (!box) return;
   const all = $$('.post', box), nav = box.nextElementSibling, dots = nav ? $$('.bdot', nav) : []; if (all.length < 2) return;
-  let at = 0, seen = false, paused = REDUCED, over = false, since = 0;
+  const still = REDUCED; let at = 0, seen = false, over = false, since = 0;
   const pic = (i) => { const im = $('img', all[i]); if (im && im.dataset.src) { im.loading = 'eager'; im.src = im.dataset.src; delete im.dataset.src; } return im; };
   const wrap = (i) => (i + all.length) % all.length;
   function go(to, back) {
@@ -99,17 +99,15 @@ function bindBlog() {
     const a = all[at], b = all[to]; pic(to); all.forEach((x) => x.classList.remove('out', 'from'));
     b.classList.toggle('left', !!back); a.classList.toggle('left', !back); void b.offsetWidth;
     a.classList.add('out'); a.classList.remove('on'); b.classList.add('on');
-    dots.forEach((d, i) => { d.classList.toggle('on', i === to); }); at = to; since = Date.now(); if (!paused) pic(wrap(at + 1));
+    dots.forEach((d, i) => { d.classList.toggle('on', i === to); }); at = to; since = Date.now(); if (!still) pic(wrap(at + 1));
   }
-  const pb = $('.bpause', nav), label = () => { pb.textContent = paused ? '▶' : 'Ⅱ'; pb.setAttribute('aria-label', paused ? 'Play' : 'Pause'); }; label();
-  pb.onclick = () => { paused = !paused; since = Date.now(); label(); if (!paused) pic(wrap(at + 1)); };
   dots.forEach((d) => { d.onclick = () => go(+d.dataset.i, +d.dataset.i < at); });
   box.onmouseenter = () => { over = true; }; box.onmouseleave = () => { over = false; since = Date.now(); };
   let x0 = null; box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; since = Date.now(); }, { passive: true });
   box.addEventListener('touchend', (e) => { const dx = e.changedTouches[0].clientX - (x0 ?? 0); if (x0 !== null && Math.abs(dx) > 40) go(at + (dx < 0 ? 1 : -1), dx > 0); x0 = null; }, { passive: true });
-  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; since = Date.now(); if (seen && !paused) pic(wrap(at + 1)); }, { threshold: 0.35 }).observe(box);
+  new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; since = Date.now(); if (seen && !still) pic(wrap(at + 1)); }, { threshold: 0.35 }).observe(box);
   setInterval(() => {
-    if (!seen || paused || over || x0 !== null || document.hidden || box.contains(document.activeElement) || Date.now() - since < 3000) return;
+    if (!seen || still || over || x0 !== null || document.hidden || box.contains(document.activeElement) || Date.now() - since < 3000) return;
     const im = pic(wrap(at + 1)); if (!im || im.complete) go(at + 1); // a slow connection waits for the picture instead of showing an empty box
   }, 250);
 }
