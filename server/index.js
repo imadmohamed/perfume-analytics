@@ -78,7 +78,26 @@ function mountStore(app) {
   app.get('/tracker.js', (req, res) => res.sendFile(path.join(PUB, 'tracker.js')));
 }
 
-function mountAdmin(app, prefix = '/admin') {
+// With ADMIN_PATH set, /admin does not exist, and the admin API answers "Not found" to every browser that
+// has not opened the private address first (opening it leaves a signed cookie). This only hides the door:
+// the password, login limits and roles still do the protecting.
+const GATE = 'pa_door';
+function hideAdmin(app) {
+  if (!/^[a-zA-Z0-9-]{8,80}$/.test(cfg.ADMIN_PATH)) throw new Error('ADMIN_PATH must be 8 to 80 letters, numbers or dashes');
+  const crypto = require('crypto');
+  const pass = crypto.createHmac('sha256', cfg.keys.hmac).update('admin-door:' + cfg.ADMIN_PATH).digest('base64url');
+  const knows = (req) => { const c = Buffer.from(String(req.cookies?.[GATE] || '')), p = Buffer.from(pass); return c.length === p.length && crypto.timingSafeEqual(c, p); };
+  app.use('/api/admin', (req, res, next) => (knows(req) ? next() : res.status(404).json({ error: 'Not found' })));
+  app.use('/admin-vendor', (req, res, next) => (knows(req) ? next() : res.status(404).type('text').send('Not found')));
+  app.use('/' + cfg.ADMIN_PATH, (req, res, next) => {
+    res.cookie(GATE, pass, { httpOnly: true, sameSite: 'strict', secure: cfg.SECURE_COOKIES, maxAge: 180 * 864e5, path: '/' });
+    res.set({ 'Referrer-Policy': 'strict-origin', 'X-Robots-Tag': 'noindex, nofollow' });
+    next();
+  });
+  return '/' + cfg.ADMIN_PATH;
+}
+
+function mountAdmin(app, prefix = cfg.ADMIN_PATH ? hideAdmin(app) : '/admin') {
   app.use('/api/admin', cors([cfg.ADMIN_ORIGIN]));
   const loginLimit = U.rateLimit({ windowMs: 15 * 60000, max: +process.env.LOGIN_RATE_MAX || 20 });
   app.post('/api/admin/login', loginLimit, express.json(), (req, res) => {
@@ -116,7 +135,7 @@ function createApps() {
 
 function start() {
   const { store, admin, adminPort } = createApps();
-  const s = store.listen(cfg.PORT, () => console.log(`Storefront + tracking API : http://localhost:${cfg.PORT}${admin ? '' : '\nAdmin dashboard           : http://localhost:' + cfg.PORT + '/admin/'}`));
+  const s = store.listen(cfg.PORT, () => console.log(`Storefront + tracking API : http://localhost:${cfg.PORT}${admin ? '' : '\nAdmin dashboard           : ' + (cfg.ADMIN_PATH ? 'private address (ADMIN_PATH)' : 'http://localhost:' + cfg.PORT + '/admin/')}`));
   if (admin) admin.listen(adminPort, () => console.log(`Admin dashboard (separate): http://localhost:${adminPort}/`));
   if (!cfg.DISABLE_JOBS) jobs.start();
   return s;

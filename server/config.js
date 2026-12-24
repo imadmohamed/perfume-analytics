@@ -45,6 +45,8 @@ module.exports = {
   // Public origin of the storefront and of the admin app (they may be different hosts).
   STORE_ORIGIN: process.env.STORE_ORIGIN || '',
   ADMIN_ORIGIN: process.env.ADMIN_ORIGIN || '',
+  // Private address of the dashboard, e.g. "my-secret-name" for https://shop/my-secret-name/. Set it ONLY in the environment: this code is public.
+  ADMIN_PATH: (process.env.ADMIN_PATH || '').trim().replace(/^\/+|\/+$/g, ''),
   COOKIE_DOMAIN: process.env.COOKIE_DOMAIN || undefined,
   SECURE_COOKIES: PROD || process.env.SECURE_COOKIES === '1',
   TRUST_PROXY: process.env.TRUST_PROXY || (PROD ? '1' : 'loopback'),
