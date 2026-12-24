@@ -145,7 +145,7 @@ function start() {
   const { store, admin, adminPort } = createApps();
   const s = store.listen(cfg.PORT, () => console.log(`Storefront + tracking API : http://localhost:${cfg.PORT}${admin ? '' : '\nAdmin dashboard           : ' + (cfg.ADMIN_PATH ? 'private address (ADMIN_PATH)' : 'http://localhost:' + cfg.PORT + '/admin/')}`));
   if (admin) admin.listen(adminPort, () => console.log(`Admin dashboard (separate): http://localhost:${adminPort}/`));
-  if (!cfg.DISABLE_JOBS) jobs.start();
+  if (!cfg.DISABLE_JOBS) { jobs.start(); automation.checkMailbox(); }
   return s;
 }
 module.exports = { createApps, start, jobs };

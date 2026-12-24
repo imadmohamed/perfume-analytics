@@ -253,12 +253,16 @@ async function smsAccount() {
 }
 
 const mailReady = () => !!(cfg.SMTP_URL || (cfg.SMTP_HOST && cfg.SMTP_USER && cfg.SMTP_PASS));
+const mailer = () => require('nodemailer').createTransport(cfg.SMTP_URL || { host: cfg.SMTP_HOST, port: cfg.SMTP_PORT, secure: cfg.SMTP_PORT === 465, requireTLS: cfg.SMTP_PORT !== 465, auth: { user: cfg.SMTP_USER, pass: cfg.SMTP_PASS }, connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 });
+// Logs in to the mailbox once at start and says in the log whether it worked. Sends nothing.
+async function checkMailbox() {
+  if (!mailReady()) return console.log('[mail] not connected');
+  try { await mailer().verify(); console.log('[mail] mailbox login works'); } catch (e) { console.error('[mail] mailbox login FAILED:', e.code || '', String(e.response || e.message).slice(0, 200)); }
+}
 async function deliver(ch, to, subject, body, html) {
   if (ch === 'email') {
     if (!mailReady()) return { status: 'dry_run' };
-    const wait = { connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 };
-    const t = require('nodemailer').createTransport(cfg.SMTP_URL || { host: cfg.SMTP_HOST, port: cfg.SMTP_PORT, secure: cfg.SMTP_PORT === 465, requireTLS: cfg.SMTP_PORT !== 465, auth: { user: cfg.SMTP_USER, pass: cfg.SMTP_PASS }, ...wait });
-    const r = await t.sendMail({ from: cfg.MAIL_FROM, to, subject, text: body, html });
+    const r = await mailer().sendMail({ from: cfg.MAIL_FROM, to, subject, text: body, html });
     return { status: 'sent', ref: r.messageId };
   }
   if (ch === 'sms') {
@@ -348,4 +352,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { mailReady, feedbackUrl, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { checkMailbox, mailReady, feedbackUrl, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
