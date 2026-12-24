@@ -34,7 +34,22 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}tr.click{cursor:poi
 .live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2fbf71;margin-right:6px;animation:p 1.6s infinite}@keyframes p{50%{opacity:.3}}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.form-grid label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:12px}.form-grid label input,.form-grid label select{font-weight:400}
 .note{background:#f8f3e3;border:1px solid #e6d9a8;border-radius:8px;padding:10px 12px;font-size:13px;color:#5b4a14;margin-bottom:14px}
-@media(max-width:900px){aside{display:none}}
+#mbar{display:none}
+@media(max-width:900px){
+  #app{display:block}
+  #mbar{display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:30;padding:8px 14px;background:var(--side)}
+  #mbar button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border:1px solid #3d6a78;border-radius:8px;background:none;color:#fff;font:600 16px system-ui;cursor:pointer}
+  #mbar svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}#mbar img{width:150px;height:auto;margin-left:auto}
+  aside{position:fixed;left:0;top:0;bottom:0;z-index:45;width:min(300px,84vw);height:100%;height:100dvh;transform:translateX(-100%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom,0)}
+  aside.open{transform:none;visibility:visible;transition:transform .22s ease-out}
+  nav a{padding:12px 10px;font-size:16px}nav .grp{font-size:12px;color:#a9bcc4}.who{font-size:14px;color:#c3d6dc}.who .btn{min-height:40px}
+  #mshade{position:fixed;inset:0;z-index:44;background:rgba(10,30,38,.55)}
+  header#bar{position:static;padding:14px 16px;gap:10px}header h1{flex-basis:100%}main#page{padding:16px 16px 60px}
+  .g2,.g3{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi .v{font-size:22px;overflow-wrap:anywhere}
+  .funnel .row{grid-template-columns:minmax(0,1fr);gap:4px}
+  input,select,textarea{font-size:16px;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){aside{transition:none!important}}
 
 .grid>*,.hm-col{min-width:0}
 #page{min-width:0}

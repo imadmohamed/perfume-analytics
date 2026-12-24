@@ -130,8 +130,18 @@ async function route() {
   $('#title').textContent = def.title; $('#filters').innerHTML = ''; $('#page').innerHTML = '<p class="muted">Loading…</p>';
   try { await def.render($('#page'), arg); } catch (e) { if (e.message !== 'Signed out') $('#page').innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
 }
-window.addEventListener('hashchange', route);
-function showLogin() { $('#app').hidden = true; $('#login').hidden = false; }
+window.addEventListener('hashchange', () => { sideMenu(false); route(); });
+// phones: the side bar slides in from the left
+function sideMenu(on) {
+  const s = $('#side'), was = s.classList.contains('open'); if (on === was) return;
+  s.classList.toggle('open', on); $('#mshade').hidden = !on; $('#mopen').setAttribute('aria-expanded', on); document.body.style.overflow = on ? 'hidden' : '';
+  if (on) { const a = $('#nav a.on'); if (a) { a.scrollIntoView({ block: 'center' }); a.focus({ preventScroll: true }); } } else $('#mopen').focus({ preventScroll: true });
+}
+$('#mopen').onclick = () => sideMenu(!$('#side').classList.contains('open'));
+$('#mshade').onclick = () => sideMenu(false);
+$('#nav').addEventListener('click', (e) => { if (e.target.closest('a')) sideMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sideMenu(false); });
+function showLogin() { sideMenu(false); $('#app').hidden = true; $('#login').hidden = false; }
 async function start() {
   try { const m = await api('/me'); App.me = m.user; App.cfg = { timezone: m.timezone, currency: m.currency }; } catch { return showLogin(); }
   $('#login').hidden = true; $('#app').hidden = false; buildNav(); route();
