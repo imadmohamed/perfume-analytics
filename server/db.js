@@ -1,4 +1,7 @@
 'use strict';
+// node:sqlite prints a notice that it is new. It is not a fault, so keep it out of the log; every other warning still shows.
+const warn = process.emitWarning;
+process.emitWarning = (w, ...a) => (/SQLite is an experimental feature/.test(String(w?.message || w)) ? undefined : warn.call(process, w, ...a));
 const { DatabaseSync } = require('node:sqlite');
 const { DB_FILE } = require('./config');
 
