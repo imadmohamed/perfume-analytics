@@ -55,7 +55,10 @@ module.exports = {
   ADMIN_EMAIL: process.env.ADMIN_EMAIL || 'owner@example.com',
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || '',
   SMTP_URL: process.env.SMTP_URL || '',
-  MAIL_FROM: process.env.MAIL_FROM || 'Ceylon Dusk <hello@example.com>',
+  // The shop's own mailbox (domains.lk Mymail). It sends order and service emails only: the provider suspends it for promotions.
+  // Marketing emails need a bulk-mail service, connected through SMTP_URL.
+  SMTP_HOST: (process.env.SMTP_HOST || '').trim(), SMTP_PORT: +process.env.SMTP_PORT || 465, SMTP_USER: (process.env.SMTP_USER || '').trim(), SMTP_PASS: process.env.SMTP_PASS || '',
+  MAIL_FROM: process.env.MAIL_FROM || `Ceylon Dusk <${(process.env.SMTP_USER || 'hello@example.com').trim()}>`,
   // Sri Lankan SMS gateways (checked before Twilio). Notify.lk: user id + API key + approved sender id. Text.lk: API token + sender id.
   PAYHERE_MERCHANT_ID: (process.env.PAYHERE_MERCHANT_ID || '').trim(), PAYHERE_MERCHANT_SECRET: (process.env.PAYHERE_MERCHANT_SECRET || '').trim(), PAYHERE_SANDBOX: process.env.PAYHERE_SANDBOX === '1',
   NOTIFYLK_USER_ID: process.env.NOTIFYLK_USER_ID || '', NOTIFYLK_API_KEY: process.env.NOTIFYLK_API_KEY || '', NOTIFYLK_SENDER_ID: process.env.NOTIFYLK_SENDER_ID || '',

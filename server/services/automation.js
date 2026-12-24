@@ -240,11 +240,13 @@ async function smsAccount() {
   return { active: j.data?.active, balance: j.data?.acc_balance, sender_id: cfg.NOTIFYLK_SENDER_ID };
 }
 
-async function deliver(ch, to, subject, body) {
+const mailReady = () => !!(cfg.SMTP_URL || (cfg.SMTP_HOST && cfg.SMTP_USER && cfg.SMTP_PASS));
+async function deliver(ch, to, subject, body, html) {
   if (ch === 'email') {
-    if (!cfg.SMTP_URL) return { status: 'dry_run' };
-    const t = require('nodemailer').createTransport(cfg.SMTP_URL);
-    const r = await t.sendMail({ from: cfg.MAIL_FROM, to, subject, text: body });
+    if (!mailReady()) return { status: 'dry_run' };
+    const wait = { connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 };
+    const t = require('nodemailer').createTransport(cfg.SMTP_URL || { host: cfg.SMTP_HOST, port: cfg.SMTP_PORT, secure: cfg.SMTP_PORT === 465, requireTLS: cfg.SMTP_PORT !== 465, auth: { user: cfg.SMTP_USER, pass: cfg.SMTP_PASS }, ...wait });
+    const r = await t.sendMail({ from: cfg.MAIL_FROM, to, subject, text: body, html });
     return { status: 'sent', ref: r.messageId };
   }
   if (ch === 'sms') {
@@ -302,6 +304,7 @@ async function processOutbox(limit = 30) {
       }
     }
     if (!to) { db.run("UPDATE outbox SET status='skipped', error='no consent / no address / suppressed at send time' WHERE id=?", m.id); continue; }
+    if (marketing && m.channel === 'email' && mailReady() && !cfg.SMTP_URL) { db.run("UPDATE outbox SET status='skipped', error='The order mailbox does not send marketing. Connect a bulk-mail service (SMTP_URL).' WHERE id=?", m.id); continue; }
     if (marketing) {
       const h = hourIn(tz);
       if (h < a.send_window.start || h >= a.send_window.end) { db.run('UPDATE outbox SET scheduled_at=? WHERE id=?', Date.now() + 30 * 60000, m.id); continue; }
@@ -311,7 +314,9 @@ async function processOutbox(limit = 30) {
     // claim the row first: the timer and a live request can run at the same moment, and only one may send it
     if (!db.run("UPDATE outbox SET status='sending' WHERE id=? AND status='queued'", m.id).changes) continue;
     try {
-      const r = await deliver(m.channel, to, m.subject, m.body);
+      // the designed version is built from the order at send time, so no address is stored in the outbox twice
+      const order = m.kind === 'order_confirmation' && m.channel === 'email' ? db.get('SELECT * FROM orders WHERE public_id=?', String(m.ref || '').slice(6)) : null;
+      const r = await deliver(m.channel, to, m.subject, m.body, order ? require('./orderMail').html(order) : undefined);
       db.run('UPDATE outbox SET status=?, sent_at=?, provider_ref=? WHERE id=?', r.status, Date.now(), r.ref || null, m.id); sent++;
     } catch (e) { db.run("UPDATE outbox SET status='failed', error=? WHERE id=?", String(e.message).slice(0, 300), m.id); }
   }
@@ -331,4 +336,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { mailReady, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

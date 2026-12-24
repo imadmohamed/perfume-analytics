@@ -24,7 +24,7 @@ r.get('/marketing/overview', P('analytics.read'), h((req, res) => {
   const byKind = db.all('SELECT kind, channel, status, COUNT(*) n FROM outbox WHERE ts BETWEEN ? AND ? GROUP BY kind, channel, status', R.from, R.to);
   const rec = db.get("SELECT COUNT(*) n, COALESCE(SUM(total),0) rev FROM orders WHERE via_reminder=1 AND created_at BETWEEN ? AND ?", R.from, R.to);
   const optIn = db.get("SELECT COUNT(*) total, SUM(consent_email) email, SUM(consent_sms) sms, SUM(consent_whatsapp) whatsapp, SUM(consent_ads) ads, SUM(consent_profiling) profiling FROM customers WHERE status='active'");
-  res.json({ by_kind: byKind, cart_recovery: { orders: rec.n, revenue: rec.rev }, opt_in: optIn, providers: { email: process.env.SMTP_URL ? 'smtp' : 'dry-run', sms: cfg.NOTIFYLK_USER_ID && cfg.NOTIFYLK_API_KEY && cfg.NOTIFYLK_SENDER_ID ? 'Notify.lk' : cfg.TEXTLK_API_TOKEN && cfg.TEXTLK_SENDER_ID ? 'Text.lk' : process.env.TWILIO_SID ? 'twilio' : 'dry-run', whatsapp: process.env.WHATSAPP_TOKEN ? 'whatsapp-cloud' : 'dry-run' }, automation: S.get('automation') });
+  res.json({ by_kind: byKind, cart_recovery: { orders: rec.n, revenue: rec.rev }, opt_in: optIn, providers: { email: cfg.SMTP_URL ? 'smtp' : automation.mailReady() ? 'shop mailbox (order emails only)' : 'dry-run', sms: cfg.NOTIFYLK_USER_ID && cfg.NOTIFYLK_API_KEY && cfg.NOTIFYLK_SENDER_ID ? 'Notify.lk' : cfg.TEXTLK_API_TOKEN && cfg.TEXTLK_SENDER_ID ? 'Text.lk' : process.env.TWILIO_SID ? 'twilio' : 'dry-run', whatsapp: process.env.WHATSAPP_TOKEN ? 'whatsapp-cloud' : 'dry-run' }, automation: S.get('automation') });
 }));
 r.get('/marketing/templates', P('analytics.read'), h((req, res) => res.json(db.all('SELECT * FROM message_templates ORDER BY key'))));
 r.put('/marketing/templates/:key', P('campaigns.manage'), h((req, res) => {
@@ -260,12 +260,13 @@ r.put('/products/:id', P('inventory.manage'), h((req, res) => {
 
 // ================= Orders =================
 const ORDER_STATUS = ['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
-const smsOf = (pid) => db.all("SELECT id, kind, status, error, sent_at FROM outbox WHERE channel='sms' AND kind LIKE 'order_%' AND ref=? ORDER BY id", 'order:' + pid);
+const sentOf = (pid, ch) => db.all("SELECT id, kind, status, error, sent_at FROM outbox WHERE channel=? AND kind LIKE 'order_%' AND ref=? ORDER BY id", ch, 'order:' + pid);
+const smsOf = (pid) => sentOf(pid, 'sms'), mailOf = (pid) => sentOf(pid, 'email');
 function orderRow(o) {
   const a = o.ship_addr_enc ? JSON.parse(C.decrypt(o.ship_addr_enc) || '{}') : {};
   return { order_id: o.public_id, created_at: o.created_at, status: o.status, subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref,
     name: o.ship_name_enc ? C.decrypt(o.ship_name_enc) : '', phone: o.ship_phone_enc ? C.decrypt(o.ship_phone_enc) : '', address: [a.line1, a.city, a.country].filter(Boolean).join(', '),
-    customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id) };
+    customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id), mail: mailOf(o.public_id) };
 }
 r.get('/orders', P('customers.read_pii'), h((req, res) => {
   const st = [...ORDER_STATUS, 'awaiting_payment'].includes(req.query.status) ? req.query.status : null;
@@ -293,6 +294,14 @@ r.post('/orders/:pid/resend-sms', P('inventory.manage'), h(async (req, res) => {
   if (!['failed', 'dry_run', 'skipped'].includes(m.status)) return res.status(409).json({ error: 'This SMS was already sent' });
   db.run("UPDATE outbox SET status='queued', error=NULL, scheduled_at=0 WHERE id=?", m.id);
   await automation.processOutbox(30); A.audit(req.admin, 'resend_order_sms', req.params.pid, { kind: m.kind }); res.json(smsOf(req.params.pid).find((x) => x.id === m.id));
+}));
+r.post('/orders/:pid/resend-mail', P('inventory.manage'), h(async (req, res) => {
+  const find = () => mailOf(req.params.pid).find((x) => x.id === +req.body?.id), m = find();
+  if (!m) return res.status(404).json({ error: 'No email exists for this order' });
+  if (!automation.mailReady()) return res.status(409).json({ error: 'Email is not connected yet: SMTP_PASS is missing in Render' });
+  if (!['failed', 'dry_run', 'skipped'].includes(m.status)) return res.status(409).json({ error: 'This email was already sent' });
+  db.run("UPDATE outbox SET status='queued', error=NULL, scheduled_at=0 WHERE id=?", m.id);
+  await automation.processOutbox(30); A.audit(req.admin, 'resend_order_mail', req.params.pid); res.json(find());
 }));
 r.get('/sms/account', P('inventory.manage'), h(async (req, res) => { let a; try { a = await automation.smsAccount(); } catch (e) { a = { error: 'Could not reach the SMS provider' }; } res.json(a || {}); }));
 
