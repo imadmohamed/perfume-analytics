@@ -73,6 +73,16 @@ async function productForm(id, done) {
     try { await api(id ? '/products/' + encodeURIComponent(id) : '/products', { method: id ? 'PUT' : 'POST', body }); $('#drawer').hidden = true; done(); } catch (e) { $('#pfm').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
 }
+// A settings box that is locked until Edit is clicked, so nothing changes by a slip of the hand. Cancel puts the old values back.
+const lockButtons = '<p data-lock><button class="btn" data-l="edit">Edit</button><button class="btn primary" data-l="save" hidden>Save</button> <button class="btn" data-l="cancel" hidden>Cancel</button> <span data-l="msg" role="status"></span></p>';
+function lockBox(box, save) {
+  const f = $$('input,textarea', box), b = (k) => $(`[data-l=${k}]`, box); let was = f.map((x) => x.value);
+  const lock = (on) => { f.forEach((x) => { x.disabled = on; }); b('edit').hidden = !on; b('save').hidden = b('cancel').hidden = on; };
+  b('edit').onclick = () => { was = f.map((x) => x.value); b('msg').textContent = ''; lock(false); f[f.length - 1].focus(); };
+  b('cancel').onclick = () => { f.forEach((x, i) => { x.value = was[i]; }); b('msg').textContent = ''; lock(true); };
+  b('save').onclick = async () => { b('save').disabled = true; try { await save(); lock(true); b('msg').innerHTML = '<span class="ok">Saved and locked</span>'; } catch (e) { b('msg').innerHTML = `<span class="err">${esc(e.message)}</span>`; } b('save').disabled = false; };
+  lock(true);
+}
 PAGES.products = { title: 'Products & Stock', render: dated(async (el, _a, r, rerun) => {
   const rows = await api('/products?' + qs(r));
   const can = allowed('inventory.manage');
@@ -87,11 +97,11 @@ PAGES.products = { title: 'Products & Stock', render: dated(async (el, _a, r, re
     box.innerHTML = `<h3 style="margin-top:0">Low stock</h3>${a.mail_ready ? '' : '<div class="note err">The mailbox is not connected, so no email can go out yet.</div>'}
       <div class="form-grid"><label>Show "Low stock" in the shop at<input id="sl" type="number" min="0" max="50" value="${a.low_tag_at}"></label><label>Send the email when stock is<input id="sa" type="number" min="0" max="50" value="${a.alert_at}"></label></div>
       <label style="display:block;margin-top:10px">Send the email to (one address per line)<textarea id="se" rows="4" style="width:100%">${esc(a.emails.join('\n'))}</textarea></label>
-      <p><button class="btn primary" id="ssave">Save</button> <span id="ssm"></span></p>
+      ${lockButtons}
       <p class="muted">Each person gets one email when a perfume falls to that number, and another only after you restock and it falls again. The words are in Marketing, template "stock_low".</p>
       ${a.recent.length ? table([{ label: 'When', html: (m) => fmt.dt(m.ts) }, { k: 'product', label: 'Perfume' }, { k: 'stock', label: 'Stock', r: 1 }, { k: 'email', label: 'To' }, { label: 'Email', html: (m) => pill(m.status, m.status === 'sent' ? 'g' : '') + (m.error && m.status !== 'sent' ? ` <span class="err">${esc(m.error)}</span>` : '') }], a.recent) : '<p class="muted">No stock email sent yet.</p>'}`;
     el.append(box);
-    $('#ssave').onclick = async () => { try { await api('/settings/stock_alert', { method: 'PUT', body: { low_tag_at: +$('#sl').value, alert_at: +$('#sa').value, emails: $('#se').value.split(/[\s,;]+/).filter(Boolean) } }); $('#ssm').innerHTML = '<span class="ok">Saved</span>'; } catch (e) { $('#ssm').innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+    lockBox(box, () => api('/settings/stock_alert', { method: 'PUT', body: { low_tag_at: +$('#sl').value, alert_at: +$('#sa').value, emails: $('#se').value.split(/[\s,;]+/).filter(Boolean) } }));
   }
   const add = $('#padd'); if (add) add.onclick = () => productForm(null, rerun);
   $$('[data-edit]').forEach((b) => (b.onclick = () => productForm(b.dataset.edit, rerun)));
@@ -134,10 +144,10 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
       const box = document.createElement('div'); box.className = 'card'; box.style.marginTop = '14px';
       box.innerHTML = `<h3 style="margin-top:0">Email me when a new order comes</h3>${a.mail_ready ? '' : '<div class="note err">The mailbox is not connected, so no email can go out yet.</div>'}
         <label style="display:block">Send to (one address per line)<textarea id="oae" rows="3" style="width:100%">${esc(a.emails.join('\n'))}</textarea></label>
-        <p><button class="btn primary" id="oas">Save</button> <span id="oam"></span></p><p class="muted">Cash orders: at once. Card orders: after the payment is confirmed. Leave the box empty to stop.</p>
+        ${lockButtons}<p class="muted">Cash orders: at once. Card orders: after the payment is confirmed. Leave the box empty to stop.</p>
         ${a.recent.length ? table([{ label: 'When', html: (m) => fmt.dt(m.ts) }, { k: 'order_id', label: 'Order' }, { k: 'email', label: 'To' }, { label: 'Email', html: (m) => pill(m.status, m.status === 'sent' ? 'g' : '') + (m.error && m.status !== 'sent' ? ` <span class="err">${esc(m.error)}</span>` : '') }], a.recent) : ''}`;
       el.append(box);
-      $('#oas').onclick = async () => { try { await api('/settings/order_alert', { method: 'PUT', body: { emails: $('#oae').value.split(/[\s,;]+/).filter(Boolean) } }); $('#oam').innerHTML = '<span class="ok">Saved</span>'; } catch (e) { $('#oam').innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+      lockBox(box, () => api('/settings/order_alert', { method: 'PUT', body: { emails: $('#oae').value.split(/[\s,;]+/).filter(Boolean) } }));
     }).catch(() => {});
     if (can) api('/sms/account').then((a) => { const x = $('#smsacc'); if (!x) return; x.innerHTML = a.error ? `<div class="note"><b>Notify.lk problem:</b> <span class="err">${esc(a.error)}</span></div>` : a.sender_id !== undefined ? `<div class="note">Notify.lk: ${a.active ? 'active' : '<b>not active</b>'} · balance <b>LKR ${esc(String(a.balance ?? '?'))}</b> · sender ID <b>${esc(a.sender_id || 'missing')}</b></div>` : '<div class="note">SMS is not connected.</div>'; }).catch(() => {});
   };

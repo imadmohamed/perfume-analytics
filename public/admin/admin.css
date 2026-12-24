@@ -46,3 +46,4 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}tr.click{cursor:poi
 .overlay{position:fixed;inset:0;background:rgba(14,52,64,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
 .dlg{background:#fff;border-radius:12px;padding:22px;max-width:420px;width:100%;max-height:92vh;overflow:auto}.dlg h3{margin:0 0 6px}.dlg label{display:block;margin:10px 0 0;font-weight:600}.dlg input{width:100%;margin-top:4px}
 .ok{color:#2e7d4f}
+input:disabled,textarea:disabled{background:#ecebe6;color:#3c3c3a;-webkit-text-fill-color:#3c3c3a;opacity:1;cursor:not-allowed;resize:none}
