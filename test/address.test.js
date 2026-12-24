@@ -25,7 +25,7 @@ test('pictures saved with the old address are repaired, and never saved that way
   db.run('UPDATE products SET images=?, image_url=? WHERE id=?', JSON.stringify(old), old[0], id);
   commerce.fixPictureLinks();
   assert.deepEqual({ ...db.get('SELECT images, image_url FROM products WHERE id=?', id) }, { images: JSON.stringify(good), image_url: good[0] });
-  const file = await ask('shop.example', good[0]); assert.equal(file.status, 200);
+  const file = await ask('shop.example', good[0].replace('-1.', '-1-cut.')); assert.equal(file.status, 200);
   const owner = await H.admin();
   assert.equal((await owner.put('/api/admin/products/' + id, { images: [...old, 'https://shop.example/brand/products/afnan-9pm-2.webp'] })).status, 200);
   assert.deepEqual(JSON.parse(db.get('SELECT images FROM products WHERE id=?', id).images), [...good, '/brand/products/afnan-9pm-2.webp']);

@@ -1,7 +1,7 @@
 'use strict';
 const { test, before, after } = require('node:test'); const assert = require('node:assert/strict');
 const H = require('./helpers'); let base;
-before(async () => { base = await H.start(); H.db.run('UPDATE products SET image_url=?, images=? WHERE id=?', '/brand/products/creed-aventus-1.webp', '["/brand/products/creed-aventus-1.webp"]', 'citrus-medina'); }); after(() => H.stop());
+before(async () => { base = await H.start(); H.db.run('UPDATE products SET image_url=?, images=? WHERE id=?', '/brand/products/creed-aventus-1-cut.webp', '["/brand/products/creed-aventus-1-cut.webp"]', 'citrus-medina'); }); after(() => H.stop());
 test('a shared product link shows a square picture with the logo bottom left', async () => {
   const sharp = require('sharp');
   const html = await (await fetch(base + '/product/citrus-medina')).text();

@@ -373,7 +373,7 @@ test('shared product links carry the photo, name and price for WhatsApp and othe
   const old = db.get("SELECT * FROM products WHERE id='citrus-medina'"); const get = async (u) => { const r = await fetch(u, { headers: { 'user-agent': 'WhatsApp/2.23' } }); return { r, t: await r.clone().text() }; };
   const tag = (t, k) => (t.match(new RegExp(`(?:property|name)="${k}" content="([^"]*)"`)) || [])[1];
   try {
-    db.run("UPDATE products SET image_url=?, images=?, name=?, price=19000 WHERE id='citrus-medina'", '/brand/products/afnan-9pm-1.webp', JSON.stringify(['/brand/products/afnan-9pm-1.webp']), '9 PM <b>"x"');
+    db.run("UPDATE products SET image_url=?, images=?, name=?, price=19000 WHERE id='citrus-medina'", '/brand/products/afnan-9pm-1-cut.webp', JSON.stringify(['/brand/products/afnan-9pm-1-cut.webp']), '9 PM <b>"x"');
     const { t } = await get(base + '/product/citrus-medina'); assert.match(tag(t, 'og:title'), /^9 PM &lt;b&gt;&quot;x&quot; by /); assert.ok(!t.includes('<b>"x"')); assert.match(tag(t, 'og:description'), /^LKR 19,000 · /);
     const img = new URL(tag(t, 'og:image')); const r = await fetch(base + img.pathname + img.search), b = Buffer.from(await r.arrayBuffer());
     assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.ok(b[0] === 0xff && b[1] === 0xd8 && b.length < 300000, 'small jpeg');

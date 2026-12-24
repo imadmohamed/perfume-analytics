@@ -13,7 +13,7 @@ const jobs = require('./jobs');
 
 commerce.seedProducts();
 commerce.addListed(); commerce.repriceOnce();
-commerce.fixPictureLinks();
+commerce.fixPictureLinks(); commerce.useCutPhotos();
 require('./services/blog').seed();
 automation.seedTemplates();
 require('./db').run("UPDATE outbox SET status='failed', error='The server restarted while sending. It may or may not have arrived.' WHERE status='sending'");
@@ -86,6 +86,7 @@ function mountStore(app) {
   app.get('/robots.txt', (req, res) => res.type('text').send(share.robots()));
   app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(share.sitemap()));
   app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.homePage()));
+  app.get('/brand/products/:file', (req, res, next) => { const to = commerce.cutPath(req.path); if (to === req.path) return next(); res.redirect(301, to); }); // older photo addresses
   app.get('/share/card/:id.jpg', (req, res, next) => { share.cardJpeg(req.params.id).then((f) => res.set('Cache-Control', 'public, max-age=86400').type('jpg').sendFile(f, { dotfiles: 'allow' })).catch(next); });
   app.get('/share/:id.jpg', (req, res, next) => { share.jpeg(req.params.id).then((f) => res.set('Cache-Control', 'public, max-age=86400').type('jpg').sendFile(f, { dotfiles: 'allow' })).catch(next); });
   app.get('/order/:id', (req, res) => res.sendFile(path.join(PUB, 'store', 'order.html')));
