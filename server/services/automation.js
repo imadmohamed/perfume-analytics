@@ -257,7 +257,7 @@ const mailer = () => require('nodemailer').createTransport(cfg.SMTP_URL || { hos
 // Logs in to the mailbox once at start and says in the log whether it worked. Sends nothing.
 async function checkMailbox() {
   if (!mailReady()) return console.log('[mail] not connected');
-  try { await mailer().verify(); console.log('[mail] mailbox login works'); } catch (e) { console.error('[mail] mailbox login FAILED:', e.code || '', String(e.response || e.message).slice(0, 200)); }
+  try { await mailer().verify(); console.log('[mail] mailbox login works'); } catch (e) { console.error('[mail] mailbox login FAILED:', e.code || '', String(e.response || e.message).slice(0, 200), `(user ${cfg.SMTP_USER}, extra spaces in password: ${/^\s|\s$/.test(process.env.SMTP_PASS || '') ? 'yes, removed' : 'no'})`); }
 }
 async function deliver(ch, to, subject, body, html) {
   if (ch === 'email') {
