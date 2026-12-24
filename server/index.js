@@ -80,6 +80,9 @@ function mountStore(app) {
   app.get(Object.keys(share.INFO).map((k) => '/' + k), (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.infoPage(req.path.slice(1).replace(/\/$/, ''))));
   app.get('/blog', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.blogPage()));
   app.get('/blog/:slug', (req, res) => { const html = share.postPage(req.params.slug); res.set('Cache-Control', 'no-cache').type('html').status(html ? 200 : 404).send(html || share.blogPage(true)); });
+  const waiting = require('./services/waiting');
+  app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').type('js').send(waiting.worker()));
+  app.get('/waiting', (req, res) => res.set({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' }).type('html').send(waiting.page()));
   app.get('/robots.txt', (req, res) => res.type('text').send(share.robots()));
   app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(share.sitemap()));
   app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.homePage()));

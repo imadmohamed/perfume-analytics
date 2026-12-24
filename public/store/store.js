@@ -47,6 +47,8 @@ function layout(active) {
   sb.onclick = () => { const o = sf.classList.toggle('open'); sb.setAttribute('aria-expanded', o); if (o) sf.q.focus(); };
   $('#burger').onclick = () => { const o = $('#mainnav').classList.toggle('open'); $('#burger').setAttribute('aria-expanded', o); };
   bindBlog();
+  // phones keep a small waiting page, shown instead of a server error while the shop restarts
+  if ('serviceWorker' in navigator && matchMedia('(max-width: 820px)').matches) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   api('/cart').then((c) => setBag(c.count)).catch(() => {});
 }
 const setBag = (n) => { const e = $('#bagcount'); if (e) { e.textContent = n; e.dataset.n = n; } };
