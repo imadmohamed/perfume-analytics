@@ -28,7 +28,7 @@ function layout(active) {
   document.body.insertAdjacentHTML('afterbegin', `<header class="top"><div class="in">
     <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">${ICON.menu}</button>
     <a class="logo" href="/" data-pa-id="logo" aria-label="Ceylon Dusk home"><img src="/brand/logo.svg" alt="Ceylon Dusk" width="297" height="34"></a>
-    <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/?family=Oud"${on('/?family=Oud')} data-pa-id="nav-oud">Oud</a><a href="/?category=Gift%20Sets" data-pa-id="nav-gifts">Gifts</a><a href="/preorder"${on('/preorder')} data-pa-id="nav-preorder">Pre-order</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
+    <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/preorder"${on('/preorder')} data-pa-id="nav-preorder">Pre-order</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
     <div class="icons"><button id="searchbtn" aria-label="Search" aria-expanded="false" data-pa-id="nav-search">${ICON.search}</button>
       <a href="/account" aria-label="Account" data-pa-id="nav-account">${ICON.user}</a><a class="hide-m" href="/wishlist" aria-label="Wishlist" data-pa-id="nav-wishlist">${ICON.heart}</a>
       <a href="/cart" aria-label="Bag" data-pa-id="nav-bag">${ICON.bag}<span class="bagcount" id="bagcount" data-n="0">0</span></a></div>
@@ -39,7 +39,7 @@ function layout(active) {
     <div class="cols">${col('Ceylon Dusk', li('/about-us', 'About us', 'about') + li('/contact-us', 'Contact us', 'contact') + li('/privacy-policy', 'Privacy policy', 'policy') + li('/blog', 'Blog', 'blog'))}
     ${col('Support', li('/delivery-info', 'Delivery info', 'delivery') + li('/faq', 'FAQ', 'faq') + '<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li>')}
     ${col('Account', li('/account', 'My account', 'account') + li('/wishlist', 'Wishlist', 'wishlist') + li('/cart', 'My bag', 'bag'))}
-    ${col('Shop', li('/', 'All perfumes', 'shop') + li('/preorder', 'Pre-order', 'preorder') + li('/?family=Oud', 'Oud', 'oud'))}</div>
+    ${col('Shop', li('/', 'All perfumes', 'shop') + li('/preorder', 'Pre-order', 'preorder'))}</div>
     <div class="legal"><span>© ${new Date().getFullYear()} Ceylon Dusk. All rights reserved.</span><button type="button" id="ftop" aria-label="Back to top" data-pa-id="back-to-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></footer>`);
   $('#ftop').onclick = () => scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
   $('#fpriv').onclick = () => window.PA && PA.openPreferences();
