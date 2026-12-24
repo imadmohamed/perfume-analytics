@@ -77,6 +77,7 @@ function mountStore(app) {
   const share = require('./services/share');
   app.get('/product/:id', (req, res) => res.set('Cache-Control', 'no-cache').type('html').status(share.exists(req.params.id) ? 200 : 404).send(share.productPage(req.params.id)));
   app.get('/preorder', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.preorderPage()));
+  app.get(Object.keys(share.INFO).map((k) => '/' + k), (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.infoPage(req.path.slice(1).replace(/\/$/, ''))));
   app.get('/blog', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.blogPage()));
   app.get('/blog/:slug', (req, res) => { const html = share.postPage(req.params.slug); res.set('Cache-Control', 'no-cache').type('html').status(html ? 200 : 404).send(html || share.blogPage(true)); });
   app.get('/robots.txt', (req, res) => res.type('text').send(share.robots()));

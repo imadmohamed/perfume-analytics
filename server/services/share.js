@@ -121,10 +121,21 @@ function postPage(slug, preview) {
   return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(p.cover)}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${postRow(blog.live(3, p.id), 'Read next')}</main>`),
     { title: p.title, desc: p.description, type: 'article', url, image, extra: ld({ '@type': 'BlogPosting', headline: p.title, description: p.description, image, datePublished: day(at), dateModified: day(Math.max(at, p.updated_at || at)), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Ceylon Dusk', url: origin() + '/' }, publisher: { '@type': 'Organization', name: 'Ceylon Dusk', logo: { '@type': 'ImageObject', url: LOGO() } } }) + crumbs(['Shop', '/'], ['Blog', '/blog'], [p.title, '/blog/' + p.slug]) });
 }
+// ---------- information pages (server/content/pages) ----------
+const INFO = Object.fromEntries(fs.readdirSync(path.join(__dirname, '../content/pages')).filter((f) => f.endsWith('.md')).map((f) => {
+  const [head, ...body] = fs.readFileSync(path.join(__dirname, '../content/pages', f), 'utf8').split('\n---\n'), get = (k) => (head.match(new RegExp(`^${k}: (.*)$`, 'm')) || [])[1] || '';
+  return [f.slice(0, -3), { title: get('title'), desc: get('description'), body: body.join('\n---\n') }];
+}));
+function infoPage(slug) { // prices and times come from the shop itself, so these pages cannot say something else than the bag
+  const p = INFO[slug]; if (!p) return null;
+  const t = S.get('retention'), v = { fee: commerce.DELIVERY_FEE.toLocaleString('en-US'), over: commerce.FREE_DELIVERY_OVER.toLocaleString('en-US'), wait: commerce.PREORDER.text, stat: t.events_days, rec: t.recordings_days, msg: t.outbox_days, cust: t.inactive_customer_months };
+  const body = blog.render(p.body.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m)).replace(/\borders@ceylondusk\.lk\b/g, '<a href="mailto:$&">$&</a>');
+  return withTags(shell(`<main><article class="article"><h1>${esc(p.title)}</h1><div class="body">${body}</div></article></main>`), { title: p.title, tab: `${p.title} · Ceylon Dusk`, desc: p.desc, type: 'website', url: `${origin()}/${slug}`, image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, extra: crumbs(['Shop', '/'], [p.title, '/' + slug]) });
+}
 const robots = () => `User-agent: *\n${['/checkout', '/cart', '/account', '/order/', '/wishlist', '/feedback'].map((x) => 'Disallow: ' + x).join('\n')}\n\nSitemap: ${origin()}/sitemap.xml\n`;
 function sitemap() {
   const u = (loc, mod, pics = []) => `<url><loc>${esc(origin() + loc)}</loc>${mod ? `<lastmod>${day(mod)}</lastmod>` : ''}${pics.map((i) => `<image:image><image:loc>${esc(abs(i))}</image:loc></image:image>`).join('')}</url>`;
   const posts = blog.live(5000);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${u('/')}${db.get('SELECT 1 x FROM products WHERE active=1 AND preorder=1') ? u('/preorder') : ''}${db.all('SELECT * FROM products WHERE active=1').map(commerce.product).map((p) => u('/product/' + encodeURIComponent(p.id), 0, p.images.filter((x) => !x.startsWith('/img/')))).join('')}${posts.length ? u('/blog', posts[0].publish_at) : ''}${posts.map((p) => u('/blog/' + p.slug, Math.max(p.publish_at, p.updated_at || 0), p.cover ? [p.cover] : [])).join('')}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${u('/')}${db.get('SELECT 1 x FROM products WHERE active=1 AND preorder=1') ? u('/preorder') : ''}${db.all('SELECT * FROM products WHERE active=1').map(commerce.product).map((p) => u('/product/' + encodeURIComponent(p.id), 0, p.images.filter((x) => !x.startsWith('/img/')))).join('')}${Object.keys(INFO).map((k) => u('/' + k)).join('')}${posts.length ? u('/blog', posts[0].publish_at) : ''}${posts.map((p) => u('/blog/' + p.slug, Math.max(p.publish_at, p.updated_at || 0), p.cover ? [p.cover] : [])).join('')}</urlset>`;
 }
-module.exports = { preorderPage, exists, productPage, homePage, jpeg, blogPage, postPage, robots, sitemap };
+module.exports = { INFO, infoPage, preorderPage, exists, productPage, homePage, jpeg, blogPage, postPage, robots, sitemap };

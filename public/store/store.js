@@ -34,9 +34,14 @@ function layout(active) {
       <a href="/cart" aria-label="Bag" data-pa-id="nav-bag">${ICON.bag}<span class="bagcount" id="bagcount" data-n="0">0</span></a></div>
     <form class="search" action="/" method="get" role="search"><input name="q" placeholder="Search perfumes, notes" aria-label="Search" required autocomplete="off"><input type="hidden" name="s" value="1"><button class="btn" type="submit">Search</button></form></div></header>`);
   const li = (href, text, id) => `<li><a href="${href}" data-pa-id="foot-${id}">${text}</a></li>`;
-  document.body.insertAdjacentHTML('beforeend', `<footer class="site"><div class="cols"><div class="brand"><a href="/" aria-label="Ceylon Dusk home"><img src="/brand/logo-white.svg" alt="Ceylon Dusk" width="245" height="28" loading="lazy"></a><p>Where Arabian scents meet Sri Lankan cinnamon</p></div>
-    <nav aria-label="Shop links"><h2>Shop</h2><ul>${li('/', 'All perfumes', 'shop')}${li('/preorder', 'Pre-order', 'preorder')}${li('/wishlist', 'Wishlist', 'wishlist')}</ul></nav>
-    <nav aria-label="Help links"><h2>Help</h2><ul>${li('/account', 'Your account', 'account')}${li('/account#privacy', 'Your data', 'data')}<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li></ul></nav></div></footer>`);
+  const col = (title, links) => `<nav aria-label="${title}"><h2>${title}</h2><ul>${links}</ul></nav>`;
+  document.body.insertAdjacentHTML('beforeend', `<footer class="site"><div class="brand"><a href="/" aria-label="Ceylon Dusk home"><img src="/brand/logo-white.svg" alt="Ceylon Dusk" width="245" height="28" loading="lazy"></a><p>Where Arabian scents meet Sri Lankan cinnamon</p></div>
+    <div class="cols">${col('Ceylon Dusk', li('/about-us', 'About us', 'about') + li('/contact-us', 'Contact us', 'contact') + li('/privacy-policy', 'Privacy policy', 'policy') + li('/blog', 'Blog', 'blog'))}
+    ${col('Support', li('/delivery-info', 'Delivery info', 'delivery') + li('/faq', 'FAQ', 'faq') + '<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li>')}
+    ${col('Account', li('/account', 'My account', 'account') + li('/wishlist', 'Wishlist', 'wishlist') + li('/cart', 'My bag', 'bag'))}
+    ${col('Shop', li('/', 'All perfumes', 'shop') + li('/preorder', 'Pre-order', 'preorder') + li('/?family=Oud', 'Oud', 'oud'))}</div>
+    <div class="legal"><span>© ${new Date().getFullYear()} Ceylon Dusk. All rights reserved.</span><button type="button" id="ftop" aria-label="Back to top" data-pa-id="back-to-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></footer>`);
+  $('#ftop').onclick = () => scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
   $('#fpriv').onclick = () => window.PA && PA.openPreferences();
   const sf = $('header.top form.search'), sb = $('#searchbtn');
   sb.onclick = () => { const o = sf.classList.toggle('open'); sb.setAttribute('aria-expanded', o); if (o) sf.q.focus(); };
