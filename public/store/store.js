@@ -88,6 +88,9 @@ async function addToCart(id, qty = 1) {
   try { const r = await api('/cart/items', { method: 'POST', body: { product_id: id, qty } }); setBag(r.cart.count); fire(r.event); toast('Added to your bag'); return r; }
   catch (e) { toast(e.message); }
 }
+// cards that came ready-made from the server: show which ones are already saved
+function markWished() { $$('.card').forEach((c) => { if (wished.has(c.dataset.pid)) { const h = $('.heart', c); h.classList.add('on'); h.textContent = '♥'; h.setAttribute('aria-pressed', 'true'); } }); }
+const settled = () => document.documentElement.classList.remove('settling'); // everything above the blog is in place: show it
 async function toggleWish(id, btn) {
   const on = !wished.has(id);
   try {

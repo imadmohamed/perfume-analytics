@@ -144,3 +144,7 @@ h1{color:var(--teal)}table.cart th{color:var(--blue)}
 
 /* pre-order */
 .wait{font:15px/1.55 var(--sans)}.wait b{font-weight:600;color:var(--teal)}.panel.wait{background:#e9f3f6}
+
+/* while the page is being filled, the blog cards below it stay hidden so nobody taps them by mistake */
+html.settling .posts-sec{display:none}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

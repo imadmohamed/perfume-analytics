@@ -66,6 +66,13 @@ const postRow = (list, head) => (list.length ? `<section class="posts-sec"><h2>$
 const money = (p) => `${p.currency} ${Number(p.price).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 const fullName = (p) => (p.name.toLowerCase().includes(String(p.brand).toLowerCase()) ? p.name : `${p.brand} ${p.name}`);
 const exists = (id) => !!find(id);
+// The same card store.js draws. Sending it ready-made means nothing on the page moves while scripts load, so a tap always lands on what the buyer sees.
+function card(p) {
+  const id = esc(p.id), many = p.images.length > 1;
+  return `<article class="card" data-pid="${id}"><div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph ${many ? 'multi' : ''}" ${many ? 'data-slides' : ''}>${p.images.map((u, i) => `<img ${i ? 'loading="lazy"' : ''} class="${i ? '' : 'on'}" src="${esc(u)}" alt="${esc(p.name)}${i ? ' – picture ' + (i + 1) : ''}">`).join('')}</div></a>${p.preorder ? '<span class="soldout">Pre-order</span>' : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}<button class="heart" data-act="wish" data-pa-id="wish-${id}" aria-label="Wishlist" aria-pressed="false">♡</button>${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">${p.preorder ? 'Pre-order' : 'Add to bag'}</button>` : `<a class="quick" href="/product/${id}">${p.preorder ? 'Opens soon' : 'Notify me'}</a>`}</div><div class="cap"><a href="/product/${id}">${esc(p.name)}</a><span class="price">${esc(money(p))}</span></div><div class="sub"><span class="vh">${esc(p.brand)} · </span>${esc(p.family)} · ${esc(p.size_ml)} ml</div></article>`;
+}
+const byName = (a, b) => a.name.localeCompare(b.name);
+const TILE = '<div class="introtile" role="note" aria-label="Where Arabian scents meet Sri Lankan cinnamon."><span class="glow" aria-hidden="true">Where Arabian scents meet Sri Lankan cinnamon.</span></div>';
 
 function productPage(id) {
   const p = find(id); if (!p) return page('product.html');
@@ -81,18 +88,19 @@ function productPage(id) {
     fill: { VIEW: `<div><h1>${esc(p.name)}</h1><p>${esc(p.brand)} · ${esc(p.size_ml)} ml · ${esc(price)}${p.preorder ? ` · Pre-order, delivery in ${commerce.PREORDER.text}, card payment only` : ''}</p><p>${esc(about)}</p>${notes}</div>`, POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
 }
 function homePage() {
-  const list = db.all('SELECT * FROM products WHERE active=1 ORDER BY name LIMIT 60').map(commerce.product), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
+  const list = db.all('SELECT * FROM products WHERE active=1').map(commerce.product).sort(byName), cards = list.map(card), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
+  cards.splice(2, 0, TILE);
   return withTags(page('index.html'), { title: 'Perfumes', tab: 'Arabian Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`, desc,
     extra: ld({ '@type': 'OnlineStore', name: 'Ceylon Dusk', url: origin() + '/', logo: LOGO(), slogan: 'Where Arabian scents meet Sri Lankan cinnamon', areaServed: 'LK', ...(cfg.SMTP_USER ? { email: cfg.SMTP_USER } : {}) }) + ld({ '@type': 'WebSite', name: 'Ceylon Dusk', url: origin() + '/' }),
-    fill: { GRID: list.map((p) => `<article><a href="/product/${encodeURIComponent(p.id)}">${esc(fullName(p))}</a> ${esc(money(p))}</article>`).join(''), POSTS: postRow(blog.live(3), 'From our blog') } });
+    fill: { GRID: cards.join(''), POSTS: postRow(blog.live(3), 'From our blog') } });
 }
 // ---------- pre-order ----------
 function preorderPage() {
-  const list = db.all('SELECT * FROM products WHERE active=1 AND preorder=1 ORDER BY name').map(commerce.product), open = require('./payhere').enabled(), t = commerce.PREORDER.text;
+  const list = db.all('SELECT * FROM products WHERE active=1 AND preorder=1').map(commerce.product).sort(byName), open = require('./payhere').enabled(), t = commerce.PREORDER.text;
   const main = `<main><h1>Pre-order</h1><p class="lead">Perfumes we do not keep in stock. You pay by card, we get the bottle for you, and it reaches you in ${t}.</p>
 ${open || !list.length ? '' : '<p class="panel wait"><b>Pre-orders open soon.</b> We are getting card payment ready.</p>'}
-<div class="grid" id="grid">${list.map((p) => `<article><a href="/product/${encodeURIComponent(p.id)}">${esc(fullName(p))}</a> ${esc(money(p))}</article>`).join('')}</div>${list.length ? '' : '<p class="panel">The first pre-order perfumes are coming soon. <a href="/">See what is in stock now</a></p>'}</main>`;
-  const js = "layout();(async()=>{await loadWishlist();bindCards(document.body);const r=await api('/products?preorder=1');$('#grid').innerHTML=r.products.map(card).join('')})();";
+<div class="grid" id="grid">${list.map(card).join('')}</div>${list.length ? '' : '<p class="panel">The first pre-order perfumes are coming soon. <a href="/">See what is in stock now</a></p>'}</main>`;
+  const js = "layout();(async()=>{await loadWishlist();bindCards(document.body);markWished()})();";
   return withTags(shell(main).replace('layout();', () => js), { title: 'Pre-order perfumes', tab: 'Pre-order Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/preorder', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card')}`,
     desc: `Pre-order Arabian perfumes in Sri Lanka. Pay by card and get your bottle delivered in ${t}.`, extra: list.length ? crumbs(['Shop', '/'], ['Pre-order', '/preorder']) : '<meta name="robots" content="noindex">' });
 }

@@ -1,11 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ceylon Dusk · Perfumes</title><link rel="icon" type="image/svg+xml" href="/brand/icon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/brand/icon.png"><link rel="apple-touch-icon" href="/brand/app-icon.png"><meta name="theme-color" content="#EB0474"><link rel="stylesheet" href="/style.css"><script src="/intro.js"></script></head>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ceylon Dusk · Perfumes</title><link rel="icon" type="image/svg+xml" href="/brand/icon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/brand/icon.png"><link rel="apple-touch-icon" href="/brand/app-icon.png"><meta name="theme-color" content="#EB0474"><link rel="stylesheet" href="/style.css"><script src="/intro.js"></script><script>document.documentElement.classList.add('settling');setTimeout(function(){document.documentElement.classList.remove('settling')},8000)</script></head>
 <body>
 <main>
   <div class="shop">
     <aside class="side" id="side" aria-label="Filters"></aside>
     <section>
       <div class="bar"><button class="filterbtn" id="filterbtn" aria-expanded="false">Filter +</button><span class="count" id="list-title">All perfumes</span>
-        <div class="sort" id="sort"><button id="sortbtn" aria-haspopup="true" aria-expanded="false">Sort by <b id="sortlabel">Popular</b> ⌄</button><div class="menu" id="sortmenu"></div></div></div>
+        <div class="sort" id="sort"><button id="sortbtn" aria-haspopup="true" aria-expanded="false">Sort by <b id="sortlabel">Name</b> ⌄</button><div class="menu" id="sortmenu"></div></div></div>
       <div class="grid" id="grid" aria-live="polite"><!--GRID--></div>
       <p class="muted mono" id="empty" hidden style="font-size:12px;letter-spacing:.1em;text-transform:uppercase">No perfumes matched. Try another note or family.</p>
       <div id="reco-wrap" hidden style="margin-top:70px"><h2 id="reco-title">Picked for you</h2><div class="grid" id="reco"></div></div>
@@ -38,11 +38,12 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('#sort')) $('#sort').classList.remove('open');
 });
 (async () => {
-  await loadWishlist(); bindCards(document.body);
-  facets = await api('/facets'); renderSide(); renderSort(); load(false);
-  api('/reviews/latest').then((x) => { if (x.reviews.length) { $('#revs').hidden = false; $('#revlist').innerHTML = x.reviews.map(reviewCard).join(''); } }).catch(() => {});
-  const rec = await api('/recommendations?n=3'); // personalised only if the visitor opted in to personalisation; otherwise best-sellers
+  bindCards(document.body); const ready = [];
+  ready.push(loadWishlist().then(() => load(false))); api('/facets').then((x) => { facets = x; renderSide(); renderSort(); });
+  ready.push(api('/reviews/latest').then((x) => { if (x.reviews.length) { $('#revs').hidden = false; $('#revlist').innerHTML = x.reviews.map(reviewCard).join(''); } }));
+  const rec = await api('/recommendations?n=3').catch(() => ({ items: [] })); // personalised only if the visitor opted in to personalisation; otherwise best-sellers
   if (rec.items.length) { $('#reco-wrap').hidden = false; $('#reco-title').textContent = rec.personalised ? 'Picked for you' : 'Popular right now'; $('#reco').innerHTML = rec.items.map(card).join(''); }
+  await Promise.allSettled(ready); settled();
 })();
 async function load(isFilter) {
   const p = new URLSearchParams(); for (const k of ['q', 'family', 'category', 'brand', 'sort']) if (f[k]) p.set(k, f[k]);
@@ -52,8 +53,10 @@ async function load(isFilter) {
   if (isFilter && window.PA) PA.track('view_item_list', { list: 'filter', family: f.family || undefined, category: f.category || undefined, brand: f.brand || undefined });
   $('#list-title').textContent = f.q ? `Results for “${f.q}” · ${r.products.length}` : f.brand ? `${f.brand} · ${r.products.length}` : f.family ? `${f.family} · ${r.products.length}` : f.category ? `${f.category} · ${r.products.length}` : `All perfumes · ${r.products.length}`;
   const intro = !f.q && !f.family && !f.category && !f.brand ? `<div class="introtile" role="note" aria-label="Where Arabian scents meet Sri Lankan cinnamon."><span class="glow" aria-hidden="true">Where Arabian scents meet Sri Lankan cinnamon.</span></div>` : '';
-  const items = r.products.map(card); if (intro && items.length > 2) items.splice(2, 0, intro); else if (intro) items.push(intro);
-  $('#grid').innerHTML = items.join(''); $('#empty').hidden = r.products.length > 0;
+  const items = r.products.map(card); if (intro) items.splice(2, 0, intro);
+  // first plain visit: the server already sent these cards, so leave them where they are
+  if (!load.drawn && intro && !f.sort && $$('#grid .card').length === r.products.length) markWished(); else $('#grid').innerHTML = items.join('');
+  load.drawn = 1; $('#empty').hidden = r.products.length > 0;
   // intro text: the brand colour runs letter by letter, then switches off (skipped for reduced motion)
   const gl = $('#grid .glow');
   if (gl && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
