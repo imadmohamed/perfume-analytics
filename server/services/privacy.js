@@ -15,6 +15,7 @@ function exportCustomer(customerId) {
     exported_at: new Date().toISOString(),
     profile: crm.decrypt(c),
     consents_history: db.all('SELECT ts, channel, granted, source, policy_version, text FROM customer_consents WHERE customer_id=? ORDER BY ts', customerId),
+    feedback: db.all('SELECT order_pid order_id, product_id, name shown_name, rating, body text, status, created_at FROM reviews WHERE customer_id=?', customerId),
     orders: db.all('SELECT * FROM orders WHERE customer_id=?', customerId).map((o) => ({ id: o.public_id, created_at: o.created_at, status: o.status, total: o.total, currency: o.currency, payment_method: o.payment_method, shipping_name: C.decrypt(o.ship_name_enc), shipping_address: C.decrypt(o.ship_addr_enc), items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id) })),
     wishlist: db.all('SELECT product_id, added_at FROM wishlist WHERE customer_id=?', customerId),
     enquiries: db.all('SELECT ts, product_id, message_enc FROM enquiries WHERE customer_id=?', customerId).map((e) => ({ ts: e.ts, product_id: e.product_id, message: C.decrypt(e.message_enc) })),
@@ -44,6 +45,7 @@ function deleteCustomer(customerId, { by = 'customer' } = {}) {
     db.run('UPDATE orders SET ship_name_enc=NULL, ship_addr_enc=NULL, ship_phone_enc=NULL, customer_id=NULL, visitor_id=NULL, session_id=NULL WHERE customer_id=?', customerId);
     db.run('DELETE FROM wishlist WHERE customer_id=?', customerId);
     db.run('DELETE FROM enquiries WHERE customer_id=?', customerId);
+    db.run('DELETE FROM reviews WHERE customer_id=?', customerId);
     db.run('DELETE FROM back_in_stock WHERE customer_id=?', customerId);
     db.run('DELETE FROM outbox WHERE customer_id=?', customerId);
     db.run('DELETE FROM identity_links WHERE customer_id=?', customerId);

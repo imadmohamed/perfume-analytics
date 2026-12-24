@@ -41,6 +41,8 @@ function layout(active) {
 }
 const setBag = (n) => { const e = $('#bagcount'); if (e) { e.textContent = n; e.dataset.n = n; } };
 
+const stars = (n) => `<span class="stars" role="img" aria-label="${n} out of 5 stars">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= Math.round(n) ? 'on' : ''}">★</i>`).join('')}</span>`;
+const reviewCard = (r) => `<article class="rev">${stars(r.rating)}${r.text ? `<p>${esc(r.text)}</p>` : ''}<div class="who">${esc(r.name)} · bought ${r.product ? `<a href="/product/${encodeURIComponent(r.product_id)}">${esc(r.product)}</a>` : 'this perfume'} · ${new Date(r.date).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</div></article>`;
 let wished = new Set();
 async function loadWishlist() { try { wished = new Set((await api('/wishlist')).ids); } catch { } }
 // ---- picture slideshow: cards and product page rotate through a product's pictures every 3 seconds

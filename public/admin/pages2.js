@@ -86,19 +86,19 @@ PAGES.products = { title: 'Products & Stock', render: dated(async (el, _a, r, re
 }) };
 
 // ================= Orders =================
-const ORDER_PILL = { confirmed: 'b', packed: 'b', shipped: 'b', delivered: 'g', cancelled: '' };
-const sentList = (title, list, o, can, ch) => { const cap = (t) => t[0].toUpperCase() + t.slice(1); return `<b style="font-size:12px">${title}</b>${list.length ? list.map((m) => `<div style="margin-top:4px">${esc(cap(m.kind.replace('order_', '').replace('confirmation', 'confirmed')))}: ${pill(m.status === 'dry_run' ? 'not connected' : m.status, m.status === 'sent' ? 'g' : '')} <span class="err">${esc(m.error || '')}</span>${can && ['failed', 'dry_run', 'skipped'].includes(m.status) ? ` <button class="btn sm" data-again="${ch}" data-order="${esc(o.order_id)}" data-id="${m.id}">Send again</button>` : ''}</div>`).join('') : '<div class="muted">none</div>'}`; };
+const ORDER_PILL = { confirmed: 'b', packed: 'b', shipped: 'b', out_for_delivery: 'b', delivered: 'g', cancelled: '' };
+const sentList = (title, list, o, can, ch) => { const cap = (t) => t[0].toUpperCase() + t.slice(1).replaceAll('_', ' '); return `<b style="font-size:12px">${title}</b>${list.length ? list.map((m) => `<div style="margin-top:4px">${esc(cap(m.kind.replace('order_', '').replace('confirmation', 'confirmed')))}: ${pill(m.status === 'dry_run' ? 'not connected' : m.status, m.status === 'sent' ? 'g' : '')} <span class="err">${esc(m.error || '')}</span>${can && ['failed', 'dry_run', 'skipped'].includes(m.status) ? ` <button class="btn sm" data-again="${ch}" data-order="${esc(o.order_id)}" data-id="${m.id}">Send again</button>` : ''}</div>`).join('') : '<div class="muted">none</div>'}`; };
 PAGES.orders = { title: 'Orders', render: async (el) => {
   $('#filters').innerHTML = '';
   const st = PAGES.orders.st || '';
   const load = async () => {
-    const d = await api('/orders' + (st ? '?status=' + st : '')), can = allowed('inventory.manage'), cap = (s) => (s[0].toUpperCase() + s.slice(1)).replace('_', ' ');
+    const d = await api('/orders' + (st ? '?status=' + st : '')), can = allowed('inventory.manage'), cap = (s) => (s[0].toUpperCase() + s.slice(1)).replaceAll('_', ' ');
     const all = Object.values(d.counts).reduce((a, b) => a + b, 0);
     el.innerHTML = `<div class="kpis">${kpi('All orders', fmt.n(all))}${d.statuses.map((s) => kpi(cap(s), fmt.n(d.counts[s] || 0), s === 'confirmed' ? 'waiting for you' : '')).join('')}${d.counts.awaiting_payment ? kpi('Awaiting payment', fmt.n(d.counts.awaiting_payment), 'card not paid yet') : ''}</div>
       <div id="smsacc"></div>
-      <div class="toolbar"><label>Show <select id="ost"><option value="">All</option>${d.statuses.map((s) => `<option value="${s}" ${s === st ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label><span class="muted">A new order sends the customer an email and an SMS. Changing a status sends an SMS (once per status).</span><span class="sp"></span><button class="btn" id="oref">Refresh</button></div>
+      <div class="toolbar"><label>Show <select id="ost"><option value="">All</option>${d.statuses.map((s) => `<option value="${s}" ${s === st ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label><span class="muted">A new order and every status change send the customer an email and an SMS (once per status). Delivered also asks for feedback.</span><span class="sp"></span><button class="btn" id="oref">Refresh</button></div>
       <div id="omsg"></div>
-      ${d.rows.length ? d.rows.map((o) => `<div class="card" style="margin-bottom:12px"><div class="toolbar" style="margin:0 0 8px"><b>${esc(o.order_id)}</b> ${pill(o.status.replace('_', ' '), ORDER_PILL[o.status])} <span class="muted">${fmt.dt(o.created_at)}</span><span class="sp"></span><b>${fmt.money(o.total)}</b> <span class="muted">${o.payment_method === 'cod' ? 'Cash on delivery' : `Card · ${esc(({ paid: 'paid', paid_after_cancel: 'PAID AFTER CANCEL', wrong_amount: 'WRONG AMOUNT', chargedback: 'CHARGED BACK' })[o.payment_status] || 'not paid')}${o.payment_ref ? ' · PayHere ' + esc(o.payment_ref) : ''}`}</span></div>${['paid_after_cancel', 'wrong_amount', 'chargedback'].includes(o.payment_status) || (o.status === 'cancelled' && o.payment_status === 'paid') ? '<div class="note err">Money problem: check this payment in your PayHere account and refund the customer there if needed. This site cannot send refunds.</div>' : ''}
+      ${d.rows.length ? d.rows.map((o) => `<div class="card" style="margin-bottom:12px"><div class="toolbar" style="margin:0 0 8px"><b>${esc(o.order_id)}</b> ${pill(o.status.replaceAll('_', ' '), ORDER_PILL[o.status])} <span class="muted">${fmt.dt(o.created_at)}</span><span class="sp"></span><b>${fmt.money(o.total)}</b> <span class="muted">${o.payment_method === 'cod' ? 'Cash on delivery' : `Card · ${esc(({ paid: 'paid', paid_after_cancel: 'PAID AFTER CANCEL', wrong_amount: 'WRONG AMOUNT', chargedback: 'CHARGED BACK' })[o.payment_status] || 'not paid')}${o.payment_ref ? ' · PayHere ' + esc(o.payment_ref) : ''}`}</span></div>${['paid_after_cancel', 'wrong_amount', 'chargedback'].includes(o.payment_status) || (o.status === 'cancelled' && o.payment_status === 'paid') ? '<div class="note err">Money problem: check this payment in your PayHere account and refund the customer there if needed. This site cannot send refunds.</div>' : ''}
         <div class="grid g2"><div>${o.items.map((i) => `<div>${i.qty} × ${esc(i.name)} <span class="muted">${fmt.money(i.price * i.qty)}</span></div>`).join('')}<div class="muted">Delivery ${o.shipping ? fmt.money(o.shipping) : 'free'}</div></div>
         <div><b>${esc(o.name || 'Name removed')}</b><br>${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : '<span class="muted">no phone</span>'}<br>${esc(o.address)}${o.customer_id ? `<br><a href="#/journey/${esc(o.customer_id)}">Customer ${esc(o.customer_id)}</a>` : ''}</div></div>
         <div class="toolbar" style="margin:10px 0 0"><div>${sentList('Email to customer', o.mail, o, can, 'mail')}</div><div>${sentList('SMS to customer', o.sms, o, can, 'sms')}</div><span class="sp"></span>
@@ -109,7 +109,7 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
     $$('[data-st]').forEach((s) => (s.onchange = async () => {
       if (s.value === 'cancelled') { // asked inside the page, so it also works where browser pop-ups are blocked
         const box = document.createElement('div'); box.className = 'note'; box.style.marginTop = '10px';
-        box.innerHTML = '<b>Cancel this order?</b> The items go back into stock, the customer gets an SMS, and it cannot be reopened. <button class="btn danger sm" data-y>Yes, cancel order</button> <button class="btn sm" data-n>Keep order</button>';
+        box.innerHTML = '<b>Cancel this order?</b> The items go back into stock, the customer gets an email and an SMS, and it cannot be reopened. <button class="btn danger sm" data-y>Yes, cancel order</button> <button class="btn sm" data-n>Keep order</button>';
         s.closest('.card').append(box); s.disabled = true;
         const yes = await new Promise((ok) => { box.querySelector('[data-y]').onclick = () => ok(true); box.querySelector('[data-n]').onclick = () => ok(false); });
         box.remove(); s.disabled = false; if (!yes) { s.value = s.dataset.was; return; }
@@ -122,6 +122,20 @@ PAGES.orders = { title: 'Orders', render: async (el) => {
   };
   el.innerHTML = '<p class="muted">Loading…</p>'; try { await load(); } catch (e) { el.innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
 } };
+
+PAGES.reviews = { title: 'Customer Feedback', render: async (el) => {
+  $('#filters').innerHTML = ''; const st = PAGES.reviews.st ?? 'pending', can = allowed('inventory.manage');
+  const d = await api('/reviews' + (st ? '?status=' + st : '')); const c = d.counts, NAME = { pending: 'Waiting for you', approved: 'Shown in shop', rejected: 'Not shown' };
+  setBadge(c.pending || 0);
+  el.innerHTML = `<div class="kpis">${Object.keys(NAME).map((k) => kpi(NAME[k], fmt.n(c[k] || 0))).join('')}</div>
+    <div class="toolbar"><label>Show <select id="rst"><option value="">All</option>${Object.entries(NAME).map(([k, l]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${l}</option>`).join('')}</select></label><span class="muted">Only real buyers can write, through the link in their Delivered email. Nothing appears in the shop until you accept it.</span></div><div id="rmsg"></div>
+    ${d.rows.length ? d.rows.map((r) => `<div class="card" style="margin-bottom:12px"><div class="toolbar" style="margin:0 0 8px"><span style="color:#C80363;font-size:17px;letter-spacing:2px" role="img" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}<span style="color:#ccd6d9">${'★'.repeat(5 - r.rating)}</span></span> <b>${esc(r.product)}</b> ${pill(NAME[r.status], r.status === 'approved' ? 'g' : r.status === 'pending' ? 'y' : '')}<span class="sp"></span><span class="muted">${fmt.dt(r.created_at)}</span></div>
+      <p style="white-space:pre-line;overflow-wrap:anywhere;margin:0 0 8px">${r.text ? esc(r.text) : '<span class="muted">Stars only, no words</span>'}</p><div class="toolbar" style="margin:0"><span class="muted">${esc(r.name)} · order ${esc(r.order_id)}</span><span class="sp"></span>${can ? `${r.status !== 'approved' ? `<button class="btn primary sm" data-rv="${r.id}" data-to="approved">Accept and show</button>` : ''} ${r.status !== 'rejected' ? `<button class="btn sm" data-rv="${r.id}" data-to="rejected">${r.status === 'approved' ? 'Remove from shop' : 'Do not show'}</button>` : ''}` : ''}</div></div>`).join('') : empty(st === 'pending' ? 'No new feedback waiting.' : 'No feedback here yet.')}`;
+  $('#rst').onchange = () => { PAGES.reviews.st = $('#rst').value; PAGES.reviews.render(el); };
+  $$('[data-rv]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { await api('/reviews/' + b.dataset.rv, { method: 'PUT', body: { status: b.dataset.to } }); PAGES.reviews.render(el); } catch (e) { b.disabled = false; $('#rmsg').innerHTML = `<div class="note err">${esc(e.message)}</div>`; } }));
+} };
+// number of new feedbacks beside the menu name
+const setBadge = (n) => { const a = $('#nav a[data-k=reviews]'); if (a) a.innerHTML = 'Customer Feedback' + (n ? ` <span class="pill r">${n}</span>` : ''); };
 
 // ================= 5. Customer profiles =================
 const cpill = (on, t) => pill(t, on ? 'g' : '');

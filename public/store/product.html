@@ -2,7 +2,7 @@
 <script>/* expose the product id to the analytics SDK before it starts */
 (function(){var id=location.pathname.split('/').pop();var m=document.createElement('meta');m.name='pa-product';m.content=id;document.head.appendChild(m);})();</script></head>
 <body>
-<main><div id="view" class="two" aria-live="polite"><p class="muted">Loading…</p></div><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
+<main><div id="view" class="two" aria-live="polite"><p class="muted">Loading…</p></div><section id="revs" hidden style="margin-top:70px"><h2>What buyers say</h2><div class="revsum" id="revsum"></div><div class="revs" id="revlist"></div></section><section id="more" hidden style="margin-top:70px"><h2>You may also like</h2><div class="grid" id="similar"></div></section></main>
 <script src="/store.js"></script>
 <script>
 layout(); const pid = location.pathname.split('/').pop();
@@ -19,6 +19,7 @@ layout(); const pid = location.pathname.split('/').pop();
    ${p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn gold" data-act="add" data-pa-id="add-main" style="flex:1">Add to bag</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">${wished.has(p.id) ? '♥ Saved' : '♡ Wishlist'}</button></div>`
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
    </div>`;
+  if (r.reviews.count) { $('#revs').hidden = false; $('#revsum').innerHTML = `${stars(r.reviews.average)} <b>${r.reviews.average} out of 5</b> <span class="muted">${r.reviews.count} ${r.reviews.count === 1 ? 'buyer' : 'buyers'}</span>`; $('#revlist').innerHTML = r.reviews.list.map(reviewCard).join(''); }
   PA && PA.onReady(() => PA.viewItem(r.event));
   const wb = $('[data-act=wish]'); if (wb) wb.addEventListener('click', () => setTimeout(() => wb.textContent = wished.has(p.id) ? '♥ Saved' : '♡ Wishlist', 400));
   const nb = $('#nbtn'); if (nb) nb.onclick = async () => { try { await api('/back-in-stock', { method: 'POST', body: { product_id: p.id, email: $('#nem').value } }); $('#nmsg').innerHTML = '<p class="okmsg">Done. We will email you once when it is available.</p>'; } catch (e) { $('#nmsg').innerHTML = `<p class="err">${esc(e.message)}</p>`; } };

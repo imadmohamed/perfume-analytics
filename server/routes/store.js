@@ -10,6 +10,7 @@ const U = require('../services/util');
 const T = require('../services/tracking');
 const crm = require('../services/crm');
 const commerce = require('../services/commerce');
+const reviews = require('../services/reviews');
 const automation = require('../services/automation');
 const privacy = require('../services/privacy');
 const payhere = require('../services/payhere');
@@ -58,8 +59,13 @@ r.get('/products/:id', h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=? AND active=1', req.params.id);
   if (!p) return res.status(404).json({ error: 'Product not found' });
   const prod = commerce.product(p);
-  res.json({ product: prod, event: { name: 'view_item', items: [evItem(prod, 1)], value: prod.price, currency: prod.currency } });
+  res.json({ product: prod, reviews: reviews.forProduct(p.id), event: { name: 'view_item', items: [evItem(prod, 1)], value: prod.price, currency: prod.currency } });
 }));
+// feedback after delivery (signed link from the email; see services/reviews.js)
+const feedbackLimit = U.rateLimit({ windowMs: 15 * 60000, max: 60 });
+r.get('/feedback', feedbackLimit, h((req, res) => res.set('Cache-Control', 'no-store').json(reviews.form(req.query.t))));
+r.post('/feedback', feedbackLimit, h((req, res) => { reviews.submit(req.body || {}); res.json({ ok: true }); }));
+r.get('/reviews/latest', h((req, res) => res.json({ reviews: reviews.latest(3) })));
 r.get('/recommendations', h((req, res) => {
   const exclude = String(req.query.exclude || '').split(',').filter(Boolean);
   const v = T.getVisitor(req), cust = crm.currentCustomer(req);

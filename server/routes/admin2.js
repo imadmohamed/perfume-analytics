@@ -259,7 +259,7 @@ r.put('/products/:id', P('inventory.manage'), h((req, res) => {
 }));
 
 // ================= Orders =================
-const ORDER_STATUS = ['confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
+const ORDER_STATUS = ['confirmed', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'];
 const sentOf = (pid, ch) => db.all("SELECT id, kind, status, error, sent_at FROM outbox WHERE channel=? AND kind LIKE 'order_%' AND ref=? ORDER BY id", ch, 'order:' + pid);
 const smsOf = (pid) => sentOf(pid, 'sms'), mailOf = (pid) => sentOf(pid, 'email');
 function orderRow(o) {
@@ -268,6 +268,8 @@ function orderRow(o) {
     name: o.ship_name_enc ? C.decrypt(o.ship_name_enc) : '', phone: o.ship_phone_enc ? C.decrypt(o.ship_phone_enc) : '', address: [a.line1, a.city, a.country].filter(Boolean).join(', '),
     customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id), mail: mailOf(o.public_id) };
 }
+// a slow mail server must not freeze the page: wait up to 8 seconds, the rest finishes by itself
+const sendNow = () => Promise.race([automation.processOutbox(30), new Promise((ok) => setTimeout(ok, 8000).unref())]);
 r.get('/orders', P('customers.read_pii'), h((req, res) => {
   const st = [...ORDER_STATUS, 'awaiting_payment'].includes(req.query.status) ? req.query.status : null;
   const counts = Object.fromEntries(db.all('SELECT status, COUNT(*) n FROM orders GROUP BY status').map((x) => [x.status, x.n]));
@@ -285,8 +287,8 @@ r.put('/orders/:pid/status', P('inventory.manage'), h(async (req, res) => {
     A.audit(req.admin, 'order_status', o.public_id, { from: o.status, to }); return { ok: true };
   });
   if (out.code) return res.status(out.code).json({ error: out.error });
-  if (!out.same) { try { if (automation.onOrderStatus(db.get('SELECT * FROM orders WHERE public_id=?', req.params.pid))) await automation.processOutbox(30); } catch (e) { console.error('[order-status-sms]', e.message); } }
-  res.json({ ok: true, sms: smsOf(req.params.pid) });
+  if (!out.same) { try { if (automation.onOrderStatus(db.get('SELECT * FROM orders WHERE public_id=?', req.params.pid))) await sendNow(); } catch (e) { console.error('[order-status-message]', e.message); } }
+  res.json({ ok: true, sms: smsOf(req.params.pid), mail: mailOf(req.params.pid) });
 }));
 r.post('/orders/:pid/resend-sms', P('inventory.manage'), h(async (req, res) => {
   const m = smsOf(req.params.pid).find((x) => x.id === +req.body?.id);
@@ -302,6 +304,17 @@ r.post('/orders/:pid/resend-mail', P('inventory.manage'), h(async (req, res) => 
   if (!['failed', 'dry_run', 'skipped'].includes(m.status)) return res.status(409).json({ error: 'This email was already sent' });
   db.run("UPDATE outbox SET status='queued', error=NULL, scheduled_at=0 WHERE id=?", m.id);
   await automation.processOutbox(30); A.audit(req.admin, 'resend_order_mail', req.params.pid); res.json(find());
+}));
+// ---------- customer feedback ----------
+r.get('/reviews', P('customers.read_pii'), h((req, res) => {
+  const st = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : null;
+  res.json({ counts: Object.fromEntries(db.all('SELECT status, COUNT(*) n FROM reviews GROUP BY status').map((x) => [x.status, x.n])),
+    rows: db.all("SELECT r.id, r.order_pid order_id, r.product_id, r.name, r.rating, r.body text, r.status, r.created_at, r.decided_by, COALESCE(p.name, r.product_id) product FROM reviews r LEFT JOIN products p ON p.id=r.product_id WHERE (? IS NULL OR r.status=?) ORDER BY r.status='pending' DESC, r.id DESC LIMIT 200", st, st) });
+}));
+r.put('/reviews/:id', P('inventory.manage'), h((req, res) => {
+  const to = String(req.body?.status || ''); if (!['approved', 'rejected'].includes(to)) return res.status(400).json({ error: 'Unknown status' });
+  if (!db.run('UPDATE reviews SET status=?, decided_at=?, decided_by=? WHERE id=?', to, Date.now(), req.admin.email, +req.params.id).changes) return res.status(404).json({ error: 'Feedback not found' });
+  A.audit(req.admin, 'review_' + to, String(+req.params.id)); res.json({ ok: true });
 }));
 r.get('/sms/account', P('inventory.manage'), h(async (req, res) => { let a; try { a = await automation.smsAccount(); } catch (e) { a = { error: 'Could not reach the SMS provider' }; } res.json(a || {}); }));
 

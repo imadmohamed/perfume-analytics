@@ -113,7 +113,7 @@ const segPills = (s) => (Array.isArray(s) ? s : String(s || '').split(',').filte
 const NAV = [
   ['Analytics', [['overview', 'Overview'], ['live', 'Live Visitors'], ['activity', 'Visitor Activity'], ['journey', 'Customer Journey'], ['funnel', 'Conversion Funnel'], ['sources', 'Traffic Sources'], ['campaigns', 'Campaign Performance']]],
   ['Behaviour', [['heatmaps', 'Heatmaps'], ['recordings', 'Session Recordings', 'recordings.view'], ['carts', 'Abandoned Carts'], ['products', 'Products & Stock']]],
-  ['CRM', [['orders', 'Orders', 'customers.read_pii'], ['customers', 'Customer Profiles', 'customers.read_pii'], ['segments', 'Customer Segments'], ['marketing', 'Marketing Automation']]],
+  ['CRM', [['orders', 'Orders', 'customers.read_pii'], ['reviews', 'Customer Feedback', 'customers.read_pii'], ['customers', 'Customer Profiles', 'customers.read_pii'], ['segments', 'Customer Segments'], ['marketing', 'Marketing Automation']]],
   ['Configuration', [['integrations', 'Integrations', 'settings.manage'], ['privacy', 'Privacy & Data', 'privacy.manage'], ['settings', 'Settings', 'settings.manage'], ['users', 'Users & Roles', 'users.manage']]],
 ];
 function buildNav() {
@@ -135,4 +135,5 @@ function showLogin() { $('#app').hidden = true; $('#login').hidden = false; }
 async function start() {
   try { const m = await api('/me'); App.me = m.user; App.cfg = { timezone: m.timezone, currency: m.currency }; } catch { return showLogin(); }
   $('#login').hidden = true; $('#app').hidden = false; buildNav(); route();
+  if (allowed('customers.read_pii')) api('/reviews?status=pending').then((d) => setBadge(d.counts.pending || 0)).catch(() => {});
 }

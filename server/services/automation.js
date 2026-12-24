@@ -18,8 +18,14 @@ const DEFAULT_TEMPLATES = {
   'order_confirmation.sms': ['', '{{shop_name}}: Thank you! Your order {{order_id}} is confirmed. Total {{total}}, {{payment_short}}. {{shop_url_plain}}'],
   'order_packed.sms': ['', '{{shop_name}}: Your order {{order_id}} is packed and will be shipped soon. {{shop_url_plain}}'],
   'order_shipped.sms': ['', '{{shop_name}}: Your order {{order_id}} is on its way.{{cod_note}} {{shop_url_plain}}'],
+  'order_out_for_delivery.sms': ['', '{{shop_name}}: Order {{order_id}} is out for delivery.{{cod_note}} {{shop_url_plain}}'],
   'order_delivered.sms': ['', '{{shop_name}}: Your order {{order_id}} has been delivered. Thank you! Shop again: {{shop_url_plain}}'],
   'order_cancelled.sms': ['', '{{shop_name}}: Your order {{order_id}} has been cancelled. Not expected? Contact us: {{shop_url_plain}}'],
+  'order_packed.email': ['Your order {{order_id}} is packed', 'Hi {{first_name}},\n\nYour order {{order_id}} is packed and will leave our shop soon. We will tell you when it is on its way.\n\n{{items}}\n\nTOTAL: {{total}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
+  'order_shipped.email': ['Your order {{order_id}} is on its way', 'Hi {{first_name}},\n\nYour order {{order_id}} has been shipped and is on its way to you.{{cod_note}}\n\n{{items}}\n\nTOTAL: {{total}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
+  'order_out_for_delivery.email': ['Your order {{order_id}} is out for delivery', 'Hi {{first_name}},\n\nYour order {{order_id}} is out for delivery. Please keep your phone near you, the courier may call.{{cod_note}}\n\n{{items}}\n\nTOTAL: {{total}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
+  'order_delivered.email': ['Your order has arrived. How was it?', 'Hi {{first_name}},\n\nYour order {{order_id}} has been delivered. Thank you for shopping with us.\n\nWe would like to hear what you think, good or bad. It takes one minute:\n{{feedback_url}}\n\n{{items}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
+  'order_cancelled.email': ['Your order {{order_id}} has been cancelled', 'Hi {{first_name}},\n\nYour order {{order_id}} has been cancelled. If you did not expect this, or if you already paid by card, reply to this email and we will help you.\n\n{{items}}\n\n{{shop_name}}\n{{shop_url_plain}}'],
   'welcome.email': ['Welcome to {{shop_name}}, {{first_name}}', 'Hi {{first_name}},\n\nThanks for joining {{shop_name}}. Based on what you have explored, we think you will like:\n{{recommendations}}\n\nHappy discovering.'],
   'back_in_stock.email': ['{{product_name}} is back in stock', 'Good news: {{product_name}} is available again.\n\nShop it now: {{product_url}}'],
   'back_in_stock.sms': ['', '{{shop_name}}: {{product_name}} is back in stock: {{product_url}}'],
@@ -81,7 +87,8 @@ function withFooter(ch, body, vars) {
 
 
 // ---------- order confirmation (a service message, not marketing: it needs no marketing consent) ----------
-const ORDER_SMS = new Set(['order_confirmation', 'order_packed', 'order_shipped', 'order_delivered', 'order_cancelled']);
+const ORDER_KINDS = new Set(['order_confirmation', 'order_packed', 'order_shipped', 'order_out_for_delivery', 'order_delivered', 'order_cancelled']);
+const feedbackUrl = (order) => `${origin()}/feedback?t=${require('./reviews').token(order)}`;
 const PAY_LABEL = { cod: 'Cash on delivery', card_hosted: 'Paid by card' };
 function onOrderPlaced(order, customerId, items, ship) {
   const c = db.get('SELECT * FROM customers WHERE id=?', customerId); if (!c || c.status !== 'active') return false;
@@ -102,13 +109,18 @@ function onOrderPlaced(order, customerId, items, ship) {
   return queued;
 }
 
-// SMS to the buyer when staff move the order on. One SMS per status per order, so switching back and forth never repeats a message.
+// Email + SMS to the buyer when staff move the order on. One of each per status per order, so switching back and forth never repeats a message.
 function onOrderStatus(order) {
-  const kind = 'order_' + order.status; if (!ORDER_SMS.has(kind) || kind === 'order_confirmation' || !order.ship_phone_enc) return false;
-  const t = template(kind, 'sms'); if (!t) return false;
-  const total = `${order.currency} ${Number(order.total).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
-  const v = { shop_name: 'Ceylon Dusk', shop_url_plain: origin(), order_id: order.public_id, total, cod_note: order.payment_method === 'cod' ? ` Please keep ${total} ready.` : '' };
-  return enqueue({ customerId: order.customer_id, channel: 'sms', kind, subject: '', body: render(t.body, v), ref: 'order:' + order.public_id, dedupeKey: `${kind}:${order.public_id}:sms` });
+  const kind = 'order_' + order.status; if (!ORDER_KINDS.has(kind) || kind === 'order_confirmation') return false;
+  const c = db.get('SELECT * FROM customers WHERE id=?', order.customer_id); if (!c || c.status !== 'active') return false;
+  const money = (n) => `${order.currency} ${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`, total = money(order.total);
+  const v = { ...baseVars(c), shop_url_plain: origin(), order_id: order.public_id, total, cod_note: order.payment_method === 'cod' ? ` Please keep ${total} ready.` : '',
+    items: db.all('SELECT name, qty, price FROM order_items WHERE order_id=?', order.id).map((i) => `- ${i.qty} x ${i.name}: ${money(i.qty * i.price)}`).join('\n'), feedback_url: order.status === 'delivered' ? feedbackUrl(order) : '' };
+  const ref = 'order:' + order.public_id, key = `${kind}:${order.public_id}`; let queued = false;
+  const te = template(kind, 'email'), ts = template(kind, 'sms');
+  if (te && enqueue({ customerId: c.id, channel: 'email', kind, subject: render(te.subject, v), body: render(te.body, v), ref, dedupeKey: key + ':email' })) queued = true;
+  if (ts && order.ship_phone_enc && enqueue({ customerId: c.id, channel: 'sms', kind, subject: '', body: render(ts.body, v), ref, dedupeKey: key + ':sms' })) queued = true;
+  return queued;
 }
 
 // ---------- triggers ----------
@@ -294,7 +306,7 @@ async function processOutbox(limit = 30) {
       if (to && suppressed(m.channel, to) ) to = null;
     } else {
       c = db.get('SELECT * FROM customers WHERE id=?', m.customer_id);
-      if (ORDER_SMS.has(m.kind)) { // service message: no marketing consent needed. SMS goes to the delivery number given for THIS order.
+      if (ORDER_KINDS.has(m.kind)) { // service message: no marketing consent needed. SMS goes to the delivery number given for THIS order.
         const enc = !c || c.status !== 'active' ? null : m.channel === 'sms' ? db.get('SELECT ship_phone_enc p FROM orders WHERE public_id=?', String(m.ref || '').slice(6))?.p : c.email_enc;
         to = enc ? C.decrypt(enc) : null;
       }
@@ -315,8 +327,8 @@ async function processOutbox(limit = 30) {
     if (!db.run("UPDATE outbox SET status='sending' WHERE id=? AND status='queued'", m.id).changes) continue;
     try {
       // the designed version is built from the order at send time, so no address is stored in the outbox twice
-      const order = m.kind === 'order_confirmation' && m.channel === 'email' ? db.get('SELECT * FROM orders WHERE public_id=?', String(m.ref || '').slice(6)) : null;
-      const r = await deliver(m.channel, to, m.subject, m.body, order ? require('./orderMail').html(order) : undefined);
+      const order = ORDER_KINDS.has(m.kind) && m.channel === 'email' ? db.get('SELECT * FROM orders WHERE public_id=?', String(m.ref || '').slice(6)) : null;
+      const r = await deliver(m.channel, to, m.subject, m.body, order ? require('./orderMail').html(order, m.kind) : undefined);
       db.run('UPDATE outbox SET status=?, sent_at=?, provider_ref=? WHERE id=?', r.status, Date.now(), r.ref || null, m.id); sent++;
     } catch (e) { db.run("UPDATE outbox SET status='failed', error=? WHERE id=?", String(e.message).slice(0, 300), m.id); }
   }
@@ -336,4 +348,4 @@ function unsubscribe(token, channel) {
 // One-off SMS (used for password codes). Returns true only when the provider accepted it; in dry-run nothing is "sent".
 async function sendSms(to, text) { const r = await deliver('sms', to, '', text); return r.status === 'sent'; }
 
-module.exports = { mailReady, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };
+module.exports = { mailReady, feedbackUrl, PAY_LABEL, origin, onOrderStatus, smsAccount, sendSms, seedTemplates, onOrderPlaced, onRegistered, onRestock, markAbandonments, queueCartReminders, queueRetention, sendCampaign, processOutbox, unsubscribe, template, render, DEFAULT_TEMPLATES, contactOf };

@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your feedback · Ceylon Dusk</title><link rel="icon" type="image/svg+xml" href="/brand/icon.svg"><link rel="icon" type="image/png" sizes="96x96" href="/brand/icon.png"><link rel="apple-touch-icon" href="/brand/app-icon.png"><meta name="theme-color" content="#EB0474"><link rel="stylesheet" href="/style.css"><meta name="pa-path" content="/feedback"><meta name="robots" content="noindex"></head>
+<body><main style="max-width:680px"><div id="view"><p class="muted">Loading…</p></div></main>
+<script src="/store.js"></script>
+<script>
+layout(); const t = new URLSearchParams(location.search).get('t') || '';
+const thanks = () => { $('#view').innerHTML = '<div class="panel"><h1>Thank you</h1><p>We have your feedback. We read every message, and it may appear in our shop after we check it.</p><a class="btn" href="/">Back to the shop</a></div>'; window.scrollTo(0, 0); };
+(async () => {
+  let d; try { d = await api('/feedback?t=' + encodeURIComponent(t)); } catch (e) { $('#view').innerHTML = `<div class="panel"><h1>Feedback</h1><p>${esc(e.message)}</p><a class="btn" href="/">Back to the shop</a></div>`; return; }
+  const items = d.items.filter((x) => !x.done); if (!items.length) return thanks();
+  $('#view').innerHTML = `<h1>How was your order?</h1><p>Tell us honestly, good or bad. Your name, stars and words may be shown in our shop.</p>
+    <form id="ff" novalidate>${items.map((x, n) => `<fieldset class="fb" data-id="${esc(x.product_id)}"><legend class="sr" style="position:absolute;clip-path:inset(50%)">${esc(x.name)}</legend><div class="it"><img src="${esc(x.image)}" alt=""><div><b>${esc(x.name)}</b><div class="muted">${esc(x.brand)}</div>
+      <div class="pick" role="radiogroup" aria-label="Stars for ${esc(x.name)}">${[5, 4, 3, 2, 1].map((s) => `<input type="radio" name="s${n}" id="s${n}_${s}" value="${s}"><label for="s${n}_${s}" aria-label="${s} ${s === 1 ? 'star' : 'stars'}">★</label>`).join('')}</div></div></div>
+      <label class="f" for="c${n}">Your words (optional)</label><textarea class="t" id="c${n}" rows="4" maxlength="1000" data-pa-mask></textarea></fieldset>`).join('')}
+    <label class="f" for="nm">Name to show</label><input class="t" id="nm" maxlength="40" value="${esc(d.first_name)}" autocomplete="given-name" data-pa-mask><div id="fm" role="alert"></div>
+    <p><button class="btn gold" type="submit">Send feedback</button></p></form>`;
+  $('#ff').addEventListener('change', () => { $('#fm').innerHTML = ''; });
+  $('#ff').onsubmit = async (e) => {
+    e.preventDefault(); const say = (m) => { $('#fm').innerHTML = `<p class="err">${esc(m)}</p>`; };
+    const reviews = $$('.fb').map((f, n) => ({ product_id: f.dataset.id, rating: +($(`input[name=s${n}]:checked`)?.value || 0), text: $('textarea', f).value }));
+    const given = reviews.filter((r) => r.rating); if (!given.length || reviews.some((r) => !r.rating && r.text.trim())) return say('Please tap the stars first');
+    const b = $('button', e.target); b.disabled = true;
+    try { await api('/feedback', { method: 'POST', body: { t, name: $('#nm').value, reviews: given } }); thanks(); } catch (er) { b.disabled = false; say(er.message); }
+  };
+})();
+</script><script src="/tracker.js" defer></script></body></html>

@@ -125,3 +125,10 @@ h1{color:var(--teal)}table.cart th{color:var(--blue)}
   .sum{gap:12px}
 }
 @media(max-width:480px){#view .panel [style*="grid-template-columns:1fr 1fr"]{grid-template-columns:minmax(0,1fr)!important}}
+
+/* customer feedback */
+.stars{letter-spacing:2px;font-size:17px;line-height:1;white-space:nowrap}.stars i{font-style:normal;color:#c3d6dc}.stars i.on{color:var(--pink)}
+.revs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}.rev{border:1px solid var(--line);padding:20px}.rev p{margin:12px 0;white-space:pre-line;overflow-wrap:anywhere}.rev .who{color:var(--teal);font:13px var(--sans);overflow-wrap:anywhere}
+.revsum{display:flex;align-items:center;gap:10px;margin:0 0 18px;font:15px var(--sans)}
+.fb{border:0;border-bottom:1px solid var(--line);padding:0 0 24px;margin:0 0 24px;min-width:0}.fb .it{display:flex;gap:16px;align-items:center}.fb .it img{width:72px;height:90px;object-fit:cover;background:var(--tile)}
+.pick{display:inline-flex;flex-direction:row-reverse;margin:8px 0 0 -6px}.pick input{position:absolute;opacity:0;width:1px;height:1px}.pick label{font-size:36px;line-height:1;padding:4px 6px;color:#b4c8cf;cursor:pointer}.pick label:hover,.pick label:hover~label,.pick input:checked~label{color:var(--pink)}.pick input:focus-visible+label{outline:2px solid var(--blue)}

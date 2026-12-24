@@ -9,6 +9,7 @@
       <div class="grid" id="grid" aria-live="polite"></div>
       <p class="muted mono" id="empty" hidden style="font-size:12px;letter-spacing:.1em;text-transform:uppercase">No perfumes matched. Try another note or family.</p>
       <div id="reco-wrap" hidden style="margin-top:70px"><h2 id="reco-title">Picked for you</h2><div class="grid" id="reco"></div></div>
+      <div id="revs" hidden style="margin-top:70px"><h2>What buyers say</h2><div class="revs" id="revlist"></div></div>
     </section>
   </div>
 </main>
@@ -38,6 +39,7 @@ document.addEventListener('click', (e) => {
 (async () => {
   await loadWishlist(); bindCards(document.body);
   facets = await api('/facets'); renderSide(); renderSort(); load(false);
+  api('/reviews/latest').then((x) => { if (x.reviews.length) { $('#revs').hidden = false; $('#revlist').innerHTML = x.reviews.map(reviewCard).join(''); } }).catch(() => {});
   const rec = await api('/recommendations?n=3'); // personalised only if the visitor opted in to personalisation; otherwise best-sellers
   if (rec.items.length) { $('#reco-wrap').hidden = false; $('#reco-title').textContent = rec.personalised ? 'Picked for you' : 'Popular right now'; $('#reco').innerHTML = rec.items.map(card).join(''); }
 })();

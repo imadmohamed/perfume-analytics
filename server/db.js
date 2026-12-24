@@ -144,6 +144,8 @@ CREATE TABLE IF NOT EXISTS outbox (
   status TEXT, dedupe_key TEXT UNIQUE, scheduled_at INTEGER, sent_at INTEGER, provider_ref TEXT, error TEXT);
 CREATE INDEX IF NOT EXISTS ix_outbox_status ON outbox(status, scheduled_at);
 CREATE TABLE IF NOT EXISTS suppressions (channel TEXT, address_hash TEXT, ts INTEGER, reason TEXT, PRIMARY KEY(channel, address_hash));
+CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY, order_pid TEXT, customer_id INTEGER, product_id TEXT, name TEXT, rating INTEGER, body TEXT, status TEXT DEFAULT 'pending', created_at INTEGER, decided_at INTEGER, decided_by TEXT, UNIQUE(order_pid, product_id));
+CREATE INDEX IF NOT EXISTS ix_reviews_product ON reviews(product_id, status);
 CREATE TABLE IF NOT EXISTS campaign_spend (id INTEGER PRIMARY KEY, campaign TEXT, source TEXT, medium TEXT, day TEXT, amount REAL);
 
 CREATE TABLE IF NOT EXISTS integration_queue (

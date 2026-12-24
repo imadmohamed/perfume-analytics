@@ -329,9 +329,9 @@ test('order SMS texts: website link, one SMS part even for big totals, untouched
     assert.match(A.template('order_packed', 'sms').body, /shop_url_plain/); assert.equal(A.template('order_delivered', 'sms').body, 'my own words');
     db.run('UPDATE message_templates SET body=? WHERE key=?', A.DEFAULT_TEMPLATES['order_delivered.sms'][1], 'order_delivered.sms');
     const id = db.run("INSERT INTO customers(status) VALUES('active')").lastInsertRowid;
-    for (const status of ['packed', 'shipped', 'delivered', 'cancelled']) {
+    for (const status of ['packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled']) {
       assert.ok(A.onOrderStatus({ public_id: 'ORD-LONGTEST123', status, currency: 'LKR', total: 1234500, payment_method: 'cod', ship_phone_enc: 'x', customer_id: id }));
-      const b = db.get("SELECT body FROM outbox WHERE kind=? AND ref='order:ORD-LONGTEST123'", 'order_' + status).body;
+      const b = db.get("SELECT body FROM outbox WHERE channel='sms' AND kind=? AND ref='order:ORD-LONGTEST123'", 'order_' + status).body;
       assert.ok(b.endsWith('https://ceylondusk.onrender.com') && b.length <= 160 && !b.includes('{{'), b.length + ' ' + b);
     }
     db.run("DELETE FROM outbox WHERE ref='order:ORD-LONGTEST123'"); db.run('DELETE FROM customers WHERE id=?', id);
