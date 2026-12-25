@@ -17,13 +17,16 @@ Goal: be the first result people in Sri Lanka see for the perfumes we sell, and 
 
 1. Read this file and `docs/seo-log.md` (newest first). Do not repeat work.
 2. Check the live site: home, one brand page, one perfume page, `/robots.txt`, `/sitemap.xml`. Anything broken comes before everything else.
-3. Do ONE useful thing from the weekday list, or finish what the log says is open.
+3. Do two things, one of each kind (the owner asked for both every time):
+   - SEO: ONE useful thing from the weekday list, or finish what the log says is open.
+   - AEO (answers in ChatGPT, Claude, Gemini and Google's AI results): take ONE real question a buyer in Sri Lanka asks. See which pages answer it now. Give a true, short, complete answer on the right page of ours (answer in the first sentence, then the detail, with price, size, delivery or notes where they matter), and make sure the search data on that page says the same.
+   One good change may serve both. Put both in one push.
 4. Run the tests, push, check it live. Write the log: date, what, why, what to look at next.
 
 | Day | Work |
 | Monday | Look and improve: search the target phrases, note who is above us and what their page answers that ours does not. Note our place, or "not seen". Then make one or two perfume or brand pages clearer and more helpful than theirs. |
 | Wednesday | Words and links: write one article draft that answers a real question buyers in Sri Lanka ask (not one we already have). Link articles, perfumes and brand pages to each other. |
-| Friday | AI search and health: ask buyers' questions as a web search, see which pages are quoted, give a shorter and clearer answer on ours. Check speed on a phone, pictures, structured data and broken links. Then the week report for the owner: what was done, what moved, the ONE thing only he can do that would help most. |
+| Friday | Health and a deeper AEO look: ask five buyers' questions as a web search and note which pages are quoted and whether we are. Check speed on a phone, pictures, structured data and broken links. Then the week report for the owner: what was done, what moved, the ONE thing only he can do that would help most. |
 
 ## Target phrases
 
