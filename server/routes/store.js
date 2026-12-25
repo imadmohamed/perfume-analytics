@@ -291,7 +291,7 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
           ft_source,ft_medium,ft_campaign,ft_channel,lt_source,lt_medium,lt_campaign,lt_channel,lnd_source,lnd_medium,lnd_campaign,lnd_channel,device_type,via_reminder,preorder)
           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         pub, customerRow.id, v?.id || null, attr?.session?.id || null, c.id, Date.now(), card ? 'awaiting_payment' : 'confirmed', view.subtotal, view.shipping, view.total, view.currency, b.payment_method,
-        C.encrypt(String(b.name || C.decrypt(customerRow.name_enc) || '').slice(0, 100)), C.encrypt(JSON.stringify({ line1: String(addr.line1).slice(0, 120), city: String(addr.city).slice(0, 60), country: String(addr.country || '').slice(0, 60) })), C.encrypt(phone), 'purchase_' + pub,
+        C.encrypt(String(b.name || C.decrypt(customerRow.name_enc) || '').slice(0, 100)), C.encrypt(JSON.stringify({ line1: String(addr.line1).slice(0, 120), city: String(addr.city).slice(0, 60), country: 'Sri Lanka' })), C.encrypt(phone), 'purchase_' + pub,
         f?.source || null, f?.medium || null, f?.campaign || null, f?.channel || null, l?.source || null, l?.medium || null, l?.campaign || null, l?.channel || null, n?.source || null, n?.medium || null, n?.campaign || null, n?.channel || null,
         attr?.session?.device_type || null, cart?.reminders_sent > 0 ? 1 : 0, view.preorder ? 1 : 0);
       for (const it of view.items) {
