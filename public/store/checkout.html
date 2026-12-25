@@ -14,7 +14,7 @@ layout();
     ${me ? '' : `<label class="f" for="email">Email</label><input class="t" id="email" name="email" type="email" autocomplete="email" required>`}
     <label class="f" for="phone">Mobile number <span class="muted">(the courier calls this number)</span></label><input class="t" id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="077 123 4567" value="${esc(me?.phone || '')}">
     <label class="f" for="line1">Address</label><input class="t" id="line1" name="line1" autocomplete="address-line1" required>
-    <label class="f" for="city">City <span class="muted">(we deliver in Sri Lanka only)</span></label><input class="t" id="city" autocomplete="address-level2" placeholder="Colombo" required>
+    <label class="f" for="city">City</label><input class="t" id="city" autocomplete="address-level2" placeholder="Colombo" required>
     <h3 style="margin-top:22px">Payment</h3>
     <div data-pa-block class="pa-block">${c.preorder ? `<div class="panel wait" style="margin-bottom:12px"><b>This is a pre-order. Delivery takes ${c.preorder_time}</b> after you pay. Card payment only, no cash on delivery.</div>` : '<label class="chk"><input type="radio" name="pm" value="cod" checked> <span>Cash on delivery</span></label>'}
     ${s.card_enabled ? `<label class="chk"><input type="radio" name="pm" value="card_hosted" ${c.preorder ? 'checked' : ''}> <span>Pay by card <span class="muted">(you enter your card on PayHere's secure page; this site never sees it)</span></span></label>` : c.preorder ? '<p class="err">Pre-orders open soon, when card payment is ready.</p>' : ''}</div>
