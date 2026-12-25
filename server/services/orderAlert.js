@@ -18,7 +18,7 @@ function compose(o) {
   const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: S.get('timezone') }).format(new Date(o.created_at));
   const subject = `New order: ${money(o.total)}, ${items.map((i) => `${i.qty} x ${i.name}`).join(', ').slice(0, 90)}`;
   const next = o.preorder ? `This is a pre-order. Get the perfume now, delivery is promised in ${require('./commerce').PREORDER.text}.` : 'Open Orders in the admin to see the full address, then pack it and set the status to Packed.';
-  const rows = [['Order', o.public_id], ['Time', when], ['Payment', pay], ['Customer', name], ['Phone', phone], ['City', a.city]].filter((r) => r[1]);
+  const rows = [['Order', o.public_id], ['Time', when], ['Payment', pay], ['Customer', name], ['Phone', phone], ['District', a.city]].filter((r) => r[1]);
   const text = `New order on Ceylon Dusk\n\n${items.map((i) => `- ${i.qty} x ${i.name}: ${money(i.qty * i.price)}`).join('\n')}\nDelivery: ${o.shipping ? money(o.shipping) : 'Free'}\nTOTAL: ${money(o.total)}\n\n${rows.map((r) => r.join(': ')).join('\n')}\n\n${next}`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#F5EFE6"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F5EFE6"><tr><td align="center" style="padding:24px 10px">

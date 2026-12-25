@@ -10,7 +10,7 @@ after(() => { nodemailer.createTransport = real; return H.stop(); });
 const buy = async (name, email) => {
   const c = new H.Client(); await c.consent({ analytics: true });
   await c.post('/api/store/cart/items', { product_id: 'citrus-medina', qty: 2 });
-  const o = await c.post('/api/store/checkout/complete', { name, email, phone: '0771234567', address: { line1: '12 Galle Road', city: 'Colombo <3', country: 'Sri Lanka' }, payment_method: 'cod', consents: { email: false } });
+  const o = await c.post('/api/store/checkout/complete', { name, email, phone: '0771234567', address: { line1: '12 Galle Road <3', city: 'Colombo', country: 'Sri Lanka' }, payment_method: 'cod', consents: { email: false } });
   assert.equal(o.status, 200, o.text); await new Promise((r) => setTimeout(r, 60)); await automation.processOutbox(20); return o.json.order_id;
 };
 
@@ -21,7 +21,7 @@ test('a new order emails the buyer from the shop mailbox with every detail, safe
   assert.equal(m.to, 'buyer@example.com'); assert.match(m.from, /orders@shop\.example/); assert.equal(opts.secure, true); assert.equal(opts.auth.user, 'orders@shop.example');
   for (const t of [id, 'Citrus Medina', '2 &times;', 'Total', '12 Galle Road', 'Cash on delivery', '+94771234567', 'https://shop.example/brand/mail-logo-dusk.png', 'https://shop.example/share/citrus-medina.jpg']) assert.ok(m.html.includes(t), 'html has ' + t);
   assert.ok(m.text.includes(id) && m.text.includes('Citrus Medina'), 'plain text version too');
-  assert.ok(!m.html.includes('<b>Perera') && m.html.includes('Colombo &lt;3')); assert.ok(!/undefined|null|NaN/.test(m.html));
+  assert.ok(!m.html.includes('<b>Perera') && m.html.includes('Galle Road &lt;3')); assert.ok(!/undefined|null|NaN/.test(m.html));
 });
 test('a failed email shows the reason in Orders, can be sent again once, and never blocks the order', async () => {
   sent = []; fail = true; const id = await buy('Kasun', 'k@example.com'); fail = false;
