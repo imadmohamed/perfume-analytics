@@ -57,15 +57,15 @@ test('feedback pictures: cleaned, private until accepted, and staff can hide, re
   const names = []; for (let i = 0; i < 4; i++) names.push((await up(jpg)).json.name);
   const file = path.join(H.dir, 'review-photos', names[0] + '.webp'), m = await sharp(file).metadata(); assert.equal(m.width, 1400); assert.ok(!fs.readFileSync(file).includes('SECRETPLACE'), 'hidden data is gone');
   assert.equal((await c.post('/api/store/feedback', { t, name: 'P', reviews: [{ product_id: 'citrus-medina', rating: 4, text: 'With pictures', photos: ['../../etc/passwd', ...names] }] })).status, 200);
-  const row = (await owner.get('/api/admin/reviews')).json.rows.find((x) => x.order_id === id); assert.deepEqual(row.photos, names.slice(0, 3), 'at most three');
+  const row = (await owner.get('/api/admin/reviews')).json.rows.find((x) => x.order_id === id); assert.deepEqual(row.photos, names.slice(0, 2), 'at most two');
   const see = (n) => c.get(`/review-photo/${n}.webp`); assert.equal((await see(names[0])).status, 404, 'private while waiting'); assert.equal((await c.get('/api/admin/reviews/photo/' + names[0])).status, 401); assert.equal((await owner.get('/api/admin/reviews/photo/' + names[0])).status, 200);
   const set = (s) => owner.put('/api/admin/reviews/' + row.id, { status: s }), shop = async () => (await c.get('/api/store/products/citrus-medina')).json.reviews.list.find((x) => x.text === 'With pictures');
-  await set('approved'); assert.deepEqual((await shop()).photos, names.slice(0, 3).map((n) => `/review-photo/${n}.webp`)); assert.equal((await see(names[0])).status, 200); assert.equal((await see(names[3])).status, 404);
+  await set('approved'); assert.deepEqual((await shop()).photos, names.slice(0, 2).map((n) => `/review-photo/${n}.webp`)); assert.equal((await see(names[0])).status, 200); assert.equal((await see(names[3])).status, 404);
   await set('rejected'); assert.equal((await see(names[0])).status, 404, 'hidden again'); await set('approved');
-  assert.equal((await owner.del(`/api/admin/reviews/${row.id}/photo/${names[1]}`)).status, 200); assert.equal((await shop()).photos.length, 2);
+  assert.equal((await owner.del(`/api/admin/reviews/${row.id}/photo/${names[1]}`)).status, 200); assert.equal((await shop()).photos.length, 1);
   assert.equal((await owner.del(`/api/admin/reviews/${row.id}/photo/${names[3]}`)).status, 404);
   assert.notEqual((await c.del('/api/admin/reviews/' + row.id)).status, 200); assert.equal((await owner.del('/api/admin/reviews/' + row.id)).status, 200); assert.equal(await shop(), undefined); assert.ok(!fs.existsSync(file)); assert.equal((await owner.del('/api/admin/reviews/' + row.id)).status, 404);
-  assert.equal(R.cleanPhotos(Date.now() + 2 * 86400000), 1, 'a picture that was never sent is cleaned up'); assert.equal(fs.readdirSync(path.join(H.dir, 'review-photos')).length, 0);
+  assert.equal(R.cleanPhotos(Date.now() + 2 * 86400000), 2, 'a picture that was never sent is cleaned up'); assert.equal(fs.readdirSync(path.join(H.dir, 'review-photos')).length, 0);
 });
 test('deleting a customer deletes their feedback', async () => {
   const cid = H.db.get('SELECT customer_id c FROM reviews LIMIT 1').c;

@@ -33,7 +33,7 @@ function form(tok) {
 // ---------- pictures ----------
 // Kept apart from the shop's own uploads: a customer's picture has no public address until staff accept the feedback.
 // Every picture is redrawn by the server, which also drops hidden data such as the place where it was taken.
-const PHOTOS = 3, DIR = path.join(cfg.DATA_DIR, 'review-photos');
+const PHOTOS = 2, DIR = path.join(cfg.DATA_DIR, 'review-photos');
 const NAME = /^[a-f0-9]{24}$/;
 const fileOf = (name) => path.join(DIR, name + '.webp');
 const isPicture = (b) => b.length > 12 && ((b[0] === 0xff && b[1] === 0xd8) || b.subarray(0, 4).toString('latin1') === '\x89PNG' || (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP'));

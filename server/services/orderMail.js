@@ -15,7 +15,7 @@ const COPY = {
   order_packed: ['Your order is packed', 'Hi {n}, your order is packed and will leave our shop soon. We will tell you when it is on its way.'],
   order_shipped: ['Your order is on its way', 'Hi {n}, your order has been shipped and is coming to you.'],
   order_out_for_delivery: ['Out for delivery', 'Hi {n}, your order is out for delivery. Please keep your phone near you, the courier may call.'],
-  order_delivered: ['Thank you, {n}', 'Your order has been delivered. We hope you love it. Tell us what you think, good or bad. It takes one minute.'],
+  order_delivered: ['Thank you, {n}', 'Your order has been delivered. We hope you love it. Tell us what you think, good or bad. It takes one minute, and you can add 2 pictures of your perfume.'],
   order_cancelled: ['Your order is cancelled', 'Hi {n}, this order has been cancelled. If you did not expect this, or if you already paid by card, reply to this email and we will help you.'],
 };
 const STEPS = [['order_confirmation', 'Confirmed'], ['order_packed', 'Packed'], ['order_shipped', 'Shipped'], ['order_out_for_delivery', 'Out for delivery'], ['order_delivered', 'Delivered']];

@@ -13,7 +13,7 @@ Goal: be the first result people in Sri Lanka see for the perfumes we sell, and 
 - At most one live update a day. All tests must pass first. If tests fail and the cause is not clear, change nothing and report it.
 - If nothing useful is left to do on a day, do nothing and say so. Changing pages only to look busy does harm.
 
-## What a day looks like
+## What a work day looks like (Monday, Wednesday, Friday)
 
 1. Read this file and `docs/seo-log.md` (newest first). Do not repeat work.
 2. Check the live site: home, one brand page, one perfume page, `/robots.txt`, `/sitemap.xml`. Anything broken comes before everything else.
@@ -21,13 +21,9 @@ Goal: be the first result people in Sri Lanka see for the perfumes we sell, and 
 4. Run the tests, push, check it live. Write the log: date, what, why, what to look at next.
 
 | Day | Work |
-| Monday | Look: search the target phrases, note who is above us and what their page answers that ours does not. Note our place, or "not seen". |
-| Tuesday | Perfume pages: make one or two clearer and more helpful than the pages above us (true facts, comparisons between perfumes we sell). |
-| Wednesday | Write one article draft that answers a real question buyers in Sri Lanka ask. Not one we already have. |
-| Thursday | Links inside our site: articles to perfumes, perfumes to brand pages, titles and descriptions. |
-| Friday | AI search: ask the buyers' questions as a web search, see which pages are quoted, give a shorter and clearer answer on ours. |
-| Saturday | Technical: speed on a phone, picture sizes and alt text, structured data, broken links, wrong status codes. |
-| Sunday | Week report for the owner: what was done, what moved, the ONE thing only he can do that would help most. |
+| Monday | Look and improve: search the target phrases, note who is above us and what their page answers that ours does not. Note our place, or "not seen". Then make one or two perfume or brand pages clearer and more helpful than theirs. |
+| Wednesday | Words and links: write one article draft that answers a real question buyers in Sri Lanka ask (not one we already have). Link articles, perfumes and brand pages to each other. |
+| Friday | AI search and health: ask buyers' questions as a web search, see which pages are quoted, give a shorter and clearer answer on ours. Check speed on a phone, pictures, structured data and broken links. Then the week report for the owner: what was done, what moved, the ONE thing only he can do that would help most. |
 
 ## Target phrases
 
