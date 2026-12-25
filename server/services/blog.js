@@ -60,14 +60,14 @@ function approveAll() {
   db.tx(() => { for (const d of drafts) { db.run("UPDATE posts SET status='published', publish_at=?, updated_at=? WHERE id=?", next, now, d.id); next = at8(next + DAY); } });
   return drafts.length;
 }
-// Articles that ship with the site arrive once, as drafts. Deleting or editing one is respected for good.
+// Articles that ship with the site arrive once, as drafts, or live when the file says "status: published". Deleting or editing one is respected for good.
 function seed() {
   const dir = path.join(__dirname, '..', 'content', 'blog'); if (!fs.existsSync(dir)) return;
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort((a, b) => parseInt(a) - parseInt(b));
   for (const f of files) {
     const slug = f.replace(/^\d+-|\.md$/g, ''); if (!db.run('INSERT OR IGNORE INTO posts_seeded(slug) VALUES(?)', slug).changes) continue;
     const [head, ...rest] = fs.readFileSync(path.join(dir, f), 'utf8').split('\n---\n'), h = Object.fromEntries(head.split('\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]));
-    db.run("INSERT OR IGNORE INTO posts(slug,title,description,body,cover,product_ids,status,updated_at,created_at) VALUES(?,?,?,?,?,?,'draft',?,?)", slug, h.title, h.description, rest.join('\n---\n').trim(), h.cover, JSON.stringify(h.products ? h.products.split(/,\s*/) : []), Date.now(), Date.now());
+    db.run("INSERT OR IGNORE INTO posts(slug,title,description,body,cover,product_ids,status,publish_at,updated_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)", slug, h.title, h.description, rest.join('\n---\n').trim(), h.cover, JSON.stringify(h.products ? h.products.split(/,\s*/) : []), h.status === 'published' ? 'published' : 'draft', h.status === 'published' ? Date.now() : null, Date.now(), Date.now());
   }
 }
 module.exports = { esc, live, find, products, forProduct, render, minutes, save, approveAll, seed, slugify };

@@ -8,6 +8,12 @@ before(() => H.start()); after(() => H.stop());
 const data = (html) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
 const c = () => new H.Client();
 
+test('an article marked "status: published" goes live by itself, with its cover, perfumes and links', async () => {
+  const p = H.db.get("SELECT * FROM posts WHERE slug='sri-lanka-spices-in-perfume'"); assert.equal(p.status, 'published'); assert.ok(p.publish_at <= Date.now());
+  assert.ok(require('fs').existsSync(require('path').join(__dirname, '..', 'public', p.cover)));
+  const r = await c().get('/blog/sri-lanka-spices-in-perfume'); assert.equal(r.status, 200); assert.match(r.text, /href="\/product\/khamrah"/); assert.match(r.text, /href="https:\/\/www\.srilankabusiness\.com/); assert.ok(!/\]\(|\*\*/.test(r.text));
+  H.db.run('DELETE FROM posts WHERE id=?', p.id); // the tests below start from drafts only
+});
 test('shipped articles arrive as drafts, are not public, and are not brought back after deletion', async () => {
   const n = H.db.get('SELECT COUNT(*) n FROM posts').n; assert.ok(n >= 7);
   assert.equal((await c().get('/blog/ceylon-cinnamon-in-perfume')).status, 404); assert.ok(!(await c().get('/sitemap.xml')).text.includes('/blog'));
