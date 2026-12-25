@@ -43,4 +43,4 @@ Goal: be the first result people in Sri Lanka see for the perfumes we sell, and 
 
 ## What only the owner can do
 
-Google Business Profile, Instagram, Facebook and TikTok pages that link to the shop; real reviews from real buyers; real photos of the stock; prices; a phone or WhatsApp number on the site; a look at Search Console once a week.
+Instagram, Facebook and TikTok pages that link to the shop; a Google Business Profile ONLY if buyers can meet the shop in person (Google does not allow it for online-only shops); real reviews from real buyers; real photos of the stock; prices; a phone or WhatsApp number on the site; a look at Search Console once a week.
