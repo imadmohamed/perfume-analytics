@@ -17,7 +17,7 @@ const payhere = require('../services/payhere');
 
 const r = express.Router();
 r.use(express.json({ limit: '50kb' }));
-const apiLimit = U.rateLimit({ windowMs: 60000, max: 180 });
+const apiLimit = U.rateLimit({ windowMs: 60000, max: 600 });
 const orderLimit = U.rateLimit({ windowMs: 3600000, max: +process.env.ORDER_RATE_MAX || 20 }); // each order sends a paid SMS
 const authLimit = U.rateLimit({ windowMs: 15 * 60000, max: 15 });
 r.use(apiLimit);

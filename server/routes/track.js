@@ -9,7 +9,7 @@ const cfg = require('../config');
 
 const r = express.Router();
 const parseJson = express.json({ limit: '300kb', type: ['application/json', 'text/plain'] }); // sendBeacon posts text/plain
-const limit = U.rateLimit({ windowMs: 60000, max: 240 });
+const limit = U.rateLimit({ windowMs: 60000, max: 600 });
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 r.get('/config', (req, res) => { res.set('Cache-Control', 'public, max-age=60'); res.json(S.publicConfig()); });

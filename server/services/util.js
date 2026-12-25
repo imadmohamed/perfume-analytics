@@ -95,6 +95,20 @@ function classify(landingUrl, referrer, ownHost) {
 }
 const hasCampaignSignal = (c) => !!(c.campaign || c.gclid || c.fbclid || c.ttclid || c.msclkid || (c.source && c.source !== '(direct)' && c.medium !== 'referral' && c.medium !== 'organic' && c.medium !== 'social' && c.medium !== 'email' && c.medium !== '(none)'));
 
+// Render's own front door writes the visitor's address in this header (a visitor cannot fake it there). Without it everybody
+// can look like one address, and the limits below would then count all visitors together.
+function visitorIp(on = !!process.env.RENDER) {
+  let told = false;
+  return (req, res, next) => {
+    const ip = on && req.get('cf-connecting-ip');
+    if (ip && require('node:net').isIP(ip)) {
+      if (!told) { told = true; console.log(`[proxy] hops=${(req.get('x-forwarded-for') || '').split(',').length} already_right=${req.ip === ip}`); } // no address is logged
+      Object.defineProperty(req, 'ip', { value: ip, configurable: true });
+    }
+    next();
+  };
+}
+
 // ---- Tiny in-memory rate limiter (swap for Redis in multi-node deployments)
 function rateLimit({ windowMs, max, key = (req) => req.ip }) {
   const hits = new Map();
@@ -119,4 +133,4 @@ const toCsv = (rows, cols) => {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\n');
 };
 
-module.exports = { isBot, parseUA, geo, classify, hasCampaignSignal, hostOf, rateLimit, toCsv, csvCell };
+module.exports = { isBot, parseUA, geo, classify, hasCampaignSignal, hostOf, rateLimit, visitorIp, toCsv, csvCell };
