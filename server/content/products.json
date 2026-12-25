@@ -23,7 +23,7 @@
   {
     "id": "khamrah", "sku": "LATTAFA-KHAMRAH-100", "name": "Khamrah", "brand": "Lattafa", "category": "Unisex", "gender": "Unisex", "family": "Spicy",
     "top": ["Cinnamon", "Nutmeg", "Bergamot"], "heart": ["Dates", "Praline", "Tuberose", "Mahonial"], "base": ["Vanilla", "Tonka Bean", "Amberwood", "Myrrh", "Benzoin", "Akigalawood"],
-    "price": 15000, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 28,
+    "price": 13000, "size_ml": 100, "stock": 5, "preorder": 0, "hue": 28,
     "description": "A warm, sweet and spicy Eau de Parfum by Lattafa for men and women. It opens with cinnamon and nutmeg, turns rich with dates and praline, then settles into vanilla, tonka bean and soft woods. Best for evenings and cooler days.",
     "images": ["/brand/products/lattafa-khamrah-1-cut.webp", "/brand/products/lattafa-khamrah-2-cut.webp", "/brand/products/lattafa-khamrah-3-cut.webp"]
   },

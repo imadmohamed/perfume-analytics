@@ -37,7 +37,7 @@ function layout(active) {
   const col = (title, links) => `<nav aria-label="${title}"><h2>${title}</h2><ul>${links}</ul></nav>`;
   document.body.insertAdjacentHTML('beforeend', `<footer class="site"><div class="brand"><a href="/" aria-label="Ceylon Dusk home"><img src="/brand/logo-dusk-silver.svg" alt="Ceylon Dusk" width="206" height="44" loading="lazy"></a><p>Where Arabian scents meet Sri Lankan cinnamon</p></div>
     <div class="cols">${col('Ceylon Dusk', li('/about-us', 'About us', 'about') + li('/contact-us', 'Contact us', 'contact') + li('/privacy-policy', 'Privacy policy', 'policy') + li('/blog', 'Blog', 'blog'))}
-    ${col('Support', li('/delivery-info', 'Delivery info', 'delivery') + li('/faq', 'FAQ', 'faq') + '<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li>')}
+    ${col('Support', li('/delivery-info', 'Delivery info', 'delivery') + li('/return-policy', 'Return policy', 'returns') + li('/faq', 'FAQ', 'faq') + '<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li>')}
     ${col('Account', li('/account', 'My account', 'account') + li('/wishlist', 'Wishlist', 'wishlist') + li('/cart', 'My bag', 'bag'))}
     ${col('Shop', li('/', 'All perfumes', 'shop') + li('/preorder', 'Pre-order', 'preorder'))}</div>
     <div class="legal"><span>© ${new Date().getFullYear()} Ceylon Dusk. All rights reserved.</span><button type="button" id="ftop" aria-label="Back to top" data-pa-id="back-to-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></footer>`);

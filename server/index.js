@@ -85,6 +85,7 @@ function mountStore(app) {
   const waiting = require('./services/waiting');
   app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').type('js').send(waiting.worker()));
   app.get('/waiting', (req, res) => res.set({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' }).type('html').send(waiting.page()));
+  const inow = require('./services/indexnow'); app.get(`/${inow.KEY}.txt`, (req, res) => res.type('text').send(inow.KEY));
   app.get('/robots.txt', (req, res) => res.type('text').send(share.robots()));
   app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(share.sitemap()));
   app.get(['/', '/index.html'], (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.homePage()));
@@ -155,6 +156,7 @@ function start() {
   const { store, admin, adminPort } = createApps();
   const s = store.listen(cfg.PORT, () => console.log(`Storefront + tracking API : http://localhost:${cfg.PORT}${admin ? '' : '\nAdmin dashboard           : ' + (cfg.ADMIN_PATH ? 'private address (ADMIN_PATH)' : 'http://localhost:' + cfg.PORT + '/admin/')}`));
   if (admin) admin.listen(adminPort, () => console.log(`Admin dashboard (separate): http://localhost:${adminPort}/`));
+  require('./services/indexnow').start(cfg.PORT);
   if (!cfg.DISABLE_JOBS) { jobs.start(); automation.checkMailbox(); }
   return s;
 }

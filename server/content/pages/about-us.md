@@ -6,6 +6,9 @@ Ceylon Dusk is an online perfume shop in Sri Lanka. We bring Arabian perfumes an
 ## How we work
 
 - **Clear prices.** The price on the perfume page is the price of the bottle. Delivery is shown before you order.
+- **100% original.** Every perfume we sell is made by the brand on the box.
+- **Quick delivery.** Perfumes in stock reach you within {days} working days.
+- **Easy returns.** You have {ret} days to send back an unopened bottle.
 - **Pay when it arrives.** Perfumes in stock can be paid in cash on delivery.
 - **Honest stock.** When only a few bottles are left, the page shows the real number.
 - **Real feedback.** Only people who bought a perfume from us can write about it.

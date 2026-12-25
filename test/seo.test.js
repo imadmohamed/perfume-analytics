@@ -16,12 +16,29 @@ test('the home page has one main heading and links to the lists', async () => {
   const { html } = await get('/'); assert.equal((html.match(/<h1/g) || []).length, 1); assert.match(html, /href="\/brands\/lattafa"/);
 });
 test('perfume page answers follow the stock and price', async () => {
-  let h = (await get('/product/khamrah')).html; assert.match(h, /How much is Lattafa Khamrah in Sri Lanka\?/); assert.match(h, /costs LKR 15,000/); assert.match(h, /Yes\. It is in stock/);
+  let h = (await get('/product/khamrah')).html; assert.match(h, /How much is Lattafa Khamrah in Sri Lanka\?/); assert.match(h, /costs LKR 13,000/); assert.match(h, /Yes\. It is in stock/);
   const p = data(h).find((x) => x['@type'] === 'Product'); assert.equal(p.offers.shippingDetails.shippingRate.value, 500); assert.ok(p.additionalProperty.length >= 3);
   H.db.run("UPDATE products SET stock=0 WHERE id='khamrah'"); h = (await get('/product/khamrah')).html; assert.match(h, /It is sold out now/); assert.doesNotMatch(h, /Yes\. It is in stock/);
   assert.match((await get('/product/oud-wood')).html, /No\. This is a pre-order perfume/);
+  assert.equal(p.offers.hasMerchantReturnPolicy.merchantReturnDays, 5); assert.equal(p.offers.shippingDetails.deliveryTime.transitTime.maxValue, 1);
 });
 test('the questions page is readable for search engines', async () => {
   const f = data((await get('/faq')).html).find((x) => x['@type'] === 'FAQPage'); assert.ok(f.mainEntity.length >= 8);
   for (const q of f.mainEntity) { assert.ok(q.name.endsWith('?')); assert.ok(q.acceptedAnswer.text.length > 5); assert.doesNotMatch(q.acceptedAnswer.text, /[<{]/); }
 });
+test('return policy says 5 days, delivery 2 working days, and the bots are welcome', async () => {
+  const r = (await get('/return-policy')).html; assert.match(r, /You have 5 days/); assert.doesNotMatch(r.split('<main>')[1].split('</main>')[0], /\{\w+\}/); assert.doesNotMatch(r, /content="[^"]*\{ret\}/);
+  assert.match((await get('/delivery-info')).html, /within 2 working days/); const t = (await get('/robots.txt')).html;
+  for (const b of ['OAI-SearchBot', 'Claude-SearchBot', 'Google-Extended']) assert.ok(t.includes('User-agent: ' + b)); assert.doesNotMatch(t, /Disallow: \/$/m);
+});
+test('the owner\'s new Khamrah price runs once and never over an admin edit', () => {
+  const C = require('../server/services/commerce'); H.db.run("DELETE FROM settings WHERE key='repriced:khamrah:13000'"); H.db.run("UPDATE products SET price=15000 WHERE id='khamrah'"); C.repriceOnce();
+  assert.equal(H.db.get("SELECT price FROM products WHERE id='khamrah'").price, 13000); H.db.run("UPDATE products SET price=15000 WHERE id='khamrah'"); C.repriceOnce(); assert.equal(H.db.get("SELECT price FROM products WHERE id='khamrah'").price, 15000);
+});
+test('only changed public pages are announced to search engines', async () => {
+  const N = require('../server/services/indexnow'); let sent = []; const send = async (u, o) => { sent = JSON.parse(o.body).urlList; return { status: 202 }; };
+  assert.ok(await N.run(base, { force: true, send }) > 10); assert.ok(sent.every((u) => !/admin|order\/|account|checkout/.test(u)));
+  assert.equal(await N.run(base, { force: true, send }), 0); H.db.run("UPDATE products SET price=price+100 WHERE id='yara'"); await N.run(base, { force: true, send }); assert.ok(sent.some((u) => u.endsWith('/product/yara'))); assert.ok(!sent.some((u) => u.endsWith('/product/lion')));
+  assert.equal((await get(`/${N.KEY}.txt`)).html, N.KEY);
+});
+test('the article about originals waits as a draft', async () => { assert.equal((await get('/blog/are-ceylon-dusk-perfumes-original')).status, 404); });

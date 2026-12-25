@@ -9,6 +9,18 @@ In cash when your order arrives, for perfumes in stock. Pre-order perfumes are p
 
 LKR {fee}, or free when your order is LKR {over} or more. More in [delivery info](/delivery-info).
 
+## How long does delivery take?
+
+Perfumes in stock reach you within {days} working days. Pre-orders take {wait}.
+
+## Are your perfumes original?
+
+Yes. Every perfume we sell is 100% original, made by the brand on the box.
+
+## Can I return a perfume?
+
+Yes, within {ret} days if the bottle is not opened. More in our [return policy](/return-policy).
+
 ## What is a pre-order?
 
 A perfume we do not keep in stock. We get it for you after you pay, and it reaches you in {wait}.
@@ -27,7 +39,7 @@ No. You can order as a guest.
 
 ## My parcel is damaged or wrong. What now?
 
-Take photos of the box and the bottle, and [write to us](/contact-us) the same day with your order number.
+Take photos of the box and the bottle, and [write to us](/contact-us) within {ret} days with your order number. We replace the bottle or give your money back.
 
 ## The perfume I want is sold out. Can you tell me when it is back?
 

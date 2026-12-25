@@ -22,7 +22,7 @@ test('shipped articles arrive as drafts, are not public, and are not brought bac
 });
 test('approve all: one now, one per day at 8:00, future ones stay hidden and links to them are plain text', async () => {
   const owner = await H.admin(); assert.notEqual((await c().post('/api/admin/posts/approve-all')).status, 200);
-  assert.equal((await owner.post('/api/admin/posts/approve-all')).json.approved, 6);
+  assert.equal((await owner.post('/api/admin/posts/approve-all')).json.approved, 7);
   const t = H.db.all('SELECT publish_at p FROM posts ORDER BY publish_at').map((x) => x.p); assert.ok(t[0] <= Date.now());
   const tz = require('../server/services/settings').get('timezone');
   for (let i = 1; i < t.length; i++) { assert.equal(new Date(t[i]).toLocaleTimeString('en-GB', { timeZone: tz }), '08:00:00'); assert.ok(t[i] > t[i - 1] && t[i] - t[i - 1] < 2 * 86400000); }
