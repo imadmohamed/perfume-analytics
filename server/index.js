@@ -13,7 +13,7 @@ const jobs = require('./jobs');
 
 commerce.seedProducts();
 commerce.addListed(); commerce.repriceOnce();
-commerce.fixPictureLinks(); commerce.useCutPhotos();
+require('./services/tracking').fixClickPages(); commerce.fixPictureLinks(); commerce.useCutPhotos();
 require('./services/blog').seed();
 automation.seedTemplates();
 require('./db').run("UPDATE outbox SET status='failed', error='The server restarted while sending. It may or may not have arrived.' WHERE status='sending'");

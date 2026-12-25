@@ -186,6 +186,8 @@ function handle(ctx, e, path, tcfg) {
       const x = +e.x, y = +e.y;
       if (!(x >= 0 && x <= 100) || !(y >= 0 && y < 100000)) return;
       const label = cleanLabel(e.label);
+      const seen = ID_RE.test(e.pv || '') && db.get('SELECT path FROM pageviews WHERE id=? AND session_id=?', e.pv, session.id);
+      if (seen) path = seen.path; // a click belongs to the page it was made on
       db.run('INSERT INTO clicks(ts,session_id,pageview_id,path,vp,x_pct,y_px,doc_h,selector,label,rage) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
         now, session.id, ID_RE.test(e.pv || '') ? e.pv : null, path, ['d', 't', 'm'].includes(e.vp) ? e.vp : 'd', x, Math.round(y), +e.doc_h || null, String(e.sel || '').slice(0, 120), label, e.rage ? 1 : 0);
       db.run('UPDATE sessions SET clicks=clicks+1, last_activity=? WHERE id=?', now, session.id);
@@ -210,6 +212,8 @@ function handle(ctx, e, path, tcfg) {
     }
   }
 }
+// Clicks used to be saved without their page, so all of them counted for "/". Put each one back on its own page.
+const fixClickPages = () => db.run("UPDATE clicks SET path=(SELECT p.path FROM pageviews p WHERE p.id=clicks.pageview_id) WHERE path='/' AND pageview_id IN (SELECT id FROM pageviews WHERE path<>'/')").changes;
 const tcfg_engaged = () => S.get('tracking').engaged_min_sec * 1000;
 const owners = (v) => { const o = [['v', v.id]]; if (v.customer_id && v.consent_personalisation) o.push(['c', v.customer_id]); return o; };
 // Click labels: short visible text only; drop anything that looks like an email / number sequence (possible personal data)
@@ -264,4 +268,4 @@ function forgetVisitor(visitorId) {
   });
 }
 
-module.exports = { VID, SID, getVisitor, recordConsent, collect, serverEvent, recordEvent, resolveSession, attributionFor, forgetVisitor, xid, cookieBase };
+module.exports = { fixClickPages, VID, SID, getVisitor, recordConsent, collect, serverEvent, recordEvent, resolveSession, attributionFor, forgetVisitor, xid, cookieBase };

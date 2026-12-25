@@ -160,35 +160,38 @@ PAGES.campaigns = { title: 'Campaign Performance', render: dated(async (el, _a, 
 // ================= 7. Heatmaps =================
 const VPW = { d: 1280, t: 820, m: 390 };
 function ramp() { const c = document.createElement('canvas'); c.width = 256; c.height = 1; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 0); [[0, '#3b5bdb'], [.25, '#2fb6b6'], [.5, '#6fd16f'], [.72, '#f5d742'], [.88, '#ef8a2f'], [1, '#d62828']].forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 256, 1); return g.getImageData(0, 0, 256, 1).data; }
-function drawClicks(cv, W, H, pts) {
+function drawClicks(cv, W, H, pts, k = 1) { // k = how much smaller the picture is drawn (phones refuse very large canvases)
+  const R = 30 * k;
   const off = document.createElement('canvas'); off.width = W; off.height = H; const g = off.getContext('2d'), max = Math.max(1, ...pts.map((p) => p.n));
-  for (const p of pts) { const x = (p.x / 100) * W, y = p.y + 12, gr = g.createRadialGradient(x, y, 0, x, y, 30); gr.addColorStop(0, `rgba(0,0,0,${Math.min(1, 0.25 + (p.n / max) * 0.75)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 30, y - 30, 60, 60); }
+  for (const p of pts) { const x = (p.x / 100) * W, y = (p.y + 12) * k, gr = g.createRadialGradient(x, y, 0, x, y, R); gr.addColorStop(0, `rgba(0,0,0,${Math.min(1, 0.25 + (p.n / max) * 0.75)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - R, y - R, R * 2, R * 2); }
   const img = g.getImageData(0, 0, W, H), pal = ramp();
   for (let i = 0; i < img.data.length; i += 4) { const a = img.data[i + 3]; if (!a) continue; const j = Math.min(255, a) * 4; img.data[i] = pal[j]; img.data[i + 1] = pal[j + 1]; img.data[i + 2] = pal[j + 2]; img.data[i + 3] = Math.min(220, a * 1.1); }
   cv.getContext('2d').putImageData(img, 0, 0);
 }
-function drawBands(cv, W, H, vals, label) {
+function drawBands(cv, W, H, vals, label, fs = 14) {
   const g = cv.getContext('2d'), pal = ramp(), max = Math.max(1e-9, ...vals), bh = H / vals.length;
-  vals.forEach((v, i) => { const j = Math.round((v / max) * 255) * 4; g.fillStyle = `rgba(${pal[j]},${pal[j + 1]},${pal[j + 2]},.45)`; g.fillRect(0, i * bh, W, bh); g.fillStyle = '#111'; g.font = 'bold 14px system-ui'; g.fillText(label(v, i), 10, i * bh + 20); });
+  vals.forEach((v, i) => { const j = Math.round((v / max) * 255) * 4; g.fillStyle = `rgba(${pal[j]},${pal[j + 1]},${pal[j + 2]},.45)`; g.fillRect(0, i * bh, W, bh); g.fillStyle = '#111'; g.font = `bold ${fs}px system-ui`; g.fillText(label(v, i), fs * 0.7, i * bh + fs * 1.4); });
 }
 PAGES.heatmaps = { title: 'Heatmaps', render: dated(async (el, _a, r) => {
   const pages = await api('/heatmap/pages?' + qs(r));
-  const h = App.state.hm || (App.state.hm = { vp: 'd', mode: 'clicks' });
-  el.innerHTML = `<div class="grid" style="grid-template-columns:320px 1fr"><div>${card('Pages', table([{ k: 'path', label: 'Page' }, { k: 'views', label: 'Views', r: 1 }, { k: 'clicks', label: 'Clicks', r: 1 }], pages, { onRow: (p) => { h.path = p.path; show(); }, empty: 'No pages tracked in this period.' }))}</div>
+  const h = App.state.hm || (App.state.hm = { vp: 'd', mode: 'clicks' }), phone = matchMedia('(max-width:900px)').matches;
+  if (phone && !h.ph) { h.vp = 'm'; h.ph = 1; } // on a phone, start with the phone view
+  el.innerHTML = `<div class="grid hm-grid"><label class="hm-pick">Page<select id="hp">${pages.map((p) => `<option value="${esc(p.path)}">${esc(p.path)} · ${fmt.n(p.views)} views</option>`).join('')}</select></label><div class="hm-list">${card('Pages', table([{ k: 'path', label: 'Page' }, { k: 'views', label: 'Views', r: 1 }, { k: 'clicks', label: 'Clicks', r: 1 }], pages, { onRow: (p) => { h.path = p.path; show(); }, empty: 'No pages tracked in this period.' }))}</div>
     <div id="hv">${empty('Pick a page to see where visitors click, how far they scroll and where attention dwells.')}</div></div>`;
   if (!h.path && pages.length) h.path = pages[0].path;
+  const hp = $('#hp'); hp.value = h.path || ''; hp.onchange = () => { h.path = hp.value; save(); show(); };
   async function show() {
     if (!h.path) return;
     const d = await api('/heatmap?' + qs({ ...r, path: h.path, vp: h.vp }));
     const W = VPW[h.vp], H = Math.max(600, d.doc_height || 1600), previewable = !/^\/(order-confirmation)/.test(h.path);
-    $('#hv').innerHTML = `<div class="toolbar"><b>${esc(h.path)}</b><span class="sp"></span><div class="tabs" style="margin:0">${[['d', 'Desktop'], ['t', 'Tablet'], ['m', 'Mobile']].map(([k, l]) => `<button data-vp="${k}" class="${h.vp === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tabs" style="margin:0">${[['clicks', 'Clicks'], ['scroll', 'Scroll depth'], ['attention', 'Attention']].map(([k, l]) => `<button data-mode="${k}" class="${h.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="kpis">${kpi('Page views', fmt.n(d.pageviews), VPW[h.vp] + 'px viewport')}${kpi('Clicks', fmt.n(d.clicks_total))}${kpi('Rage clicks', fmt.n(d.rage_clicks), 'rapid repeated clicks')}</div>
+    $('#hv').innerHTML = `<div class="toolbar hm-bar"><b>${esc(h.path)}</b><span class="sp"></span><div class="tabs" style="margin:0">${[['d', 'Desktop'], ['t', 'Tablet'], ['m', 'Mobile']].map(([k, l]) => `<button data-vp="${k}" class="${h.vp === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="tabs" style="margin:0">${[['clicks', 'Clicks'], ['scroll', 'Scroll depth'], ['attention', 'Attention']].map(([k, l]) => `<button data-mode="${k}" class="${h.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="kpis hm-kpis">${kpi('Page views', fmt.n(d.pageviews), VPW[h.vp] + 'px viewport')}${kpi('Clicks', fmt.n(d.clicks_total))}${kpi('Rage clicks', fmt.n(d.rage_clicks), 'rapid repeated clicks')}</div>
       <div class="toolbar"><small>Cold</small><div class="legend"></div><small>Hot</small></div>
-      <div id="hm-box" style="width:100%;overflow:hidden"><div class="hm-wrap" id="hmw" style="width:${W}px;height:${H}px">${previewable ? `<iframe src="${esc(h.path)}" width="${W}" height="${H}" scrolling="no" title="Page preview" tabindex="-1"></iframe>` : ''}<canvas id="hmc" width="${W}" height="${H}"></canvas></div></div>
-      <div class="grid g2" style="margin-top:16px">${card('Most clicked elements', table([{ k: 'label', label: 'Label', f: (v) => v || '–' }, { k: 'selector', label: 'Element' }, { k: 'n', label: 'Clicks', r: 1 }, { k: 'rage', label: 'Rage', r: 1 }], d.top_elements, { empty: 'No clicks recorded.' }))}${card('Scroll reach', '<canvas id="sr"></canvas>')}</div>`;
+      <div class="hm-view"><div id="hm-box" style="width:100%;overflow:hidden"><div class="hm-wrap" id="hmw" style="width:${W}px;height:${H}px">${previewable ? `<iframe src="${esc(h.path)}" width="${W}" height="${H}" scrolling="no" title="Page preview" tabindex="-1"></iframe>` : ''}<canvas id="hmc" style="width:${W}px;height:${H}px"></canvas></div></div></div>
+      <div class="grid g2 hm-more" style="margin-top:16px">${card('Most clicked elements', table([{ k: 'label', label: 'Label', f: (v, x) => v || (phone ? x.selector : '–') }, { k: 'selector', label: 'Element' }, { k: 'n', label: 'Clicks', r: 1 }, { k: 'rage', label: 'Rage', r: 1 }], d.top_elements, { empty: 'No clicks recorded.' }))}${card('Scroll reach', '<canvas id="sr"></canvas>')}</div>`;
     const box = $('#hm-box'), sc = Math.min(1, box.clientWidth / W); $('#hmw').style.transform = `scale(${sc})`; box.style.height = H * sc + 'px';
-    const cv = $('#hmc');
-    if (h.mode === 'clicks') drawClicks(cv, W, H, d.clicks); else if (h.mode === 'scroll') drawBands(cv, W, H, d.scroll.map((s) => s.pct), (v) => `${Math.round(v)}% of visitors reached here`); else drawBands(cv, W, H, d.attention.map((a) => a.seconds), (v) => `${v}s dwell`);
+    const cv = $('#hmc'), k = Math.min(1, Math.sqrt(8e6 / (W * H))), cw = cv.width = Math.round(W * k), ch = cv.height = Math.round(H * k), fs = Math.min(34, 13 / sc) * k;
+    if (h.mode === 'clicks') drawClicks(cv, cw, ch, d.clicks, k); else if (h.mode === 'scroll') drawBands(cv, cw, ch, d.scroll.map((s) => s.pct), (v) => `${Math.round(v)}% of visitors reached here`, fs); else drawBands(cv, cw, ch, d.attention.map((a) => a.seconds), (v) => `${v}s dwell`, fs);
     chart('sr', { type: 'line', data: { labels: d.scroll.map((s) => s.depth + '%'), datasets: [{ label: '% of visitors reaching depth', data: d.scroll.map((s) => s.pct), borderColor: COLORS[0], backgroundColor: COLORS[0] + '22', fill: true }] }, options: { scales: { y: { min: 0, max: 100 } } } });
     $$('[data-vp]').forEach((b) => (b.onclick = () => { h.vp = b.dataset.vp; save(); show(); })); $$('[data-mode]').forEach((b) => (b.onclick = () => { h.mode = b.dataset.mode; save(); show(); }));
   }

@@ -211,7 +211,7 @@
     state.lastClicks = state.lastClicks.filter(function (c) { return now - c.t < 700; }); state.lastClicks.push({ t: now, x: x, y: y });
     var rage = state.lastClicks.filter(function (c) { return Math.abs(c.x - x) < 30 && Math.abs(c.y - y) < 30; }).length >= 3;
     state.clicks++;
-    queue({ t: 'click', pv: state.pv, x: +((x / docW()) * 100).toFixed(2), y: Math.round(y), doc_h: docH(), vp: vp(), sel: cssPath(el), label: labelOf(el), rage: rage ? 1 : 0 });
+    queue({ t: 'click', pv: state.pv, path: state.path, x: +((x / docW()) * 100).toFixed(2), y: Math.round(y), doc_h: docH(), vp: vp(), sel: cssPath(el), label: labelOf(el), rage: rage ? 1 : 0 });
   }
 
   // ---------------------------------------------------------------- session recording (rrweb)
