@@ -34,7 +34,17 @@ function buyBar(p) {
   return `<div class="buybar" role="group" aria-label="Buy ${esc(p.name)}"><label><span>Qty</span><select id="bqty" aria-label="Quantity">${Array.from({ length: max }, (_, i) => `<option>${i + 1}</option>`).join('')}</select></label>
    <button type="button" class="now" id="bnow" data-pa-id="bar-buy-now">${p.preorder ? 'Pre-order now' : 'Buy now'}</button><button type="button" class="add" id="badd" data-pa-id="bar-add">Add to bag</button></div>`;
 }
-function view(p, wait) {
+// short questions buyers ask, answered from the shop's own data (never typed by hand, so they cannot go out of date)
+function answers(p, wait, x) {
+  const n = p.notes, cur = p.currency, list = [
+    [`How much is ${x.full} in Sri Lanka?`, `${x.full} ${p.size_ml} ml costs ${money(p.price, cur)} at Ceylon Dusk. ${p.price >= x.over ? 'Delivery in Sri Lanka is free for this perfume.' : `Delivery in Sri Lanka is ${money(x.fee, cur)}, or free when your order is ${money(x.over, cur)} or more.`}`],
+    n.top.length && n.base.length && [`What does ${p.name} smell like?`, `It is a ${String(p.family).toLowerCase()} scent. First you smell ${words(n.top)}${n.heart.length ? `, then ${words(n.heart)}` : ''}. ${cap(words(n.base))} ${n.base.length > 1 ? 'stay' : 'stays'} at the end.`],
+    [`Is ${p.name} for men or women?`, p.gender === 'Men' ? 'It is made for men.' : p.gender === 'Women' ? 'It is made for women.' : 'It is made for both men and women.'],
+    [`Can I pay cash on delivery for ${p.name}?`, p.preorder ? `No. This is a pre-order perfume, paid by card. It reaches you in ${wait}.` : p.in_stock ? 'Yes. It is in stock, and you can pay in cash when the parcel arrives.' : 'It is sold out now. When it is back in stock, you can pay in cash on delivery.']].filter(Boolean);
+  return `<section class="qa"><h2>Quick answers</h2>${list.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}${x.more.length ? `<nav class="lists" aria-label="More perfumes">${x.more.map((l) => `<a href="${esc(l.path)}">${l.kind === 'brand' ? 'All ' + esc(l.name) + ' perfumes' : esc(l.name)}</a>`).join('')}</nav>` : ''}</section>`;
+}
+const words = (l) => l.map((w) => String(w).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1'), cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function view(p, wait, x) {
   const badge = p.preorder ? '<span class="badge">Pre-order</span>' : p.in_stock ? (p.low ? `<span class="badge low">Low stock · only ${p.stock} left</span>` : '') : '<span class="badge out">Sold out</span>';
   // brand first, then one row like the shop cards: name left, price right, family and size below
   return `${gallery(p)}
@@ -45,6 +55,7 @@ function view(p, wait) {
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
    <p class="pdesc">${esc(p.description)}</p><p class="pkind">${esc(p.category)}</p>
    ${noteRows(p.notes)}
+   ${x ? answers(p, wait, x) : ''}
    </div>${buyBar(p)}`;
 }
 module.exports = { view, notePic, NOTE_PICS };
