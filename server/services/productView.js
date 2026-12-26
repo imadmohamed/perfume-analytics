@@ -41,18 +41,19 @@ function answers(p, wait, x) {
     n.top.length && n.base.length && [`What does ${p.name} smell like?`, `It is a ${String(p.family).toLowerCase()} scent. First you smell ${words(n.top)}${n.heart.length ? `, then ${words(n.heart)}` : ''}. ${cap(words(n.base))} ${n.base.length > 1 ? 'stay' : 'stays'} at the end.`],
     [`Is ${p.name} for men or women?`, p.gender === 'Men' ? 'It is made for men.' : p.gender === 'Women' ? 'It is made for women.' : 'It is made for both men and women.'],
     [`Is ${x.full} from Ceylon Dusk original?`, 'Yes. Every perfume we sell is 100% original, made by the brand on the box.'],
-    [`How long does delivery take?`, p.preorder ? `${cap(wait)} in Sri Lanka. We get this bottle for you after you order.` : `Within ${x.days} working days in Sri Lanka, when the perfume is in stock.`],
+    [`How long does delivery take?`, p.preorder ? `${cap(wait)} in Sri Lanka. We order it for you straight from the dealer, so you get a 100% original bottle.` : `Within ${x.days} working days in Sri Lanka, when the perfume is in stock.`],
     [`Can I return it?`, `Yes, within ${x.ret} days if the bottle is not opened. If it arrives damaged or wrong, we replace it or give your money back.`],
     [`Can I pay cash on delivery for ${p.name}?`, p.preorder ? `Yes. You pay in cash when the parcel arrives, in ${wait}.` : p.in_stock ? 'Yes. It is in stock, and you can pay in cash when the parcel arrives.' : 'It is sold out now. When it is back in stock, you can pay in cash on delivery.']].filter(Boolean);
   return `<section class="qa"><h2>Quick answers</h2>${list.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}${x.more.length ? `<nav class="lists" aria-label="More perfumes">${x.more.map((l) => `<a href="${esc(l.path)}">${l.kind === 'brand' ? 'All ' + esc(l.name) + ' perfumes' : esc(l.name)}</a>`).join('')}</nav>` : ''}</section>`;
 }
 const words = (l) => l.map((w) => String(w).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1'), cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function view(p, wait, x) {
-  const badge = p.preorder ? `<span class="badge">Delivery in ${esc(wait)}</span>` : p.in_stock ? (p.low ? `<span class="badge low">Low stock · only ${p.stock} left</span>` : '') : '<span class="badge out">Sold out</span>';
+  const badge = p.preorder ? '' : p.in_stock ? (p.low ? `<span class="badge low">Low stock · only ${p.stock} left</span>` : '') : '<span class="badge out">Sold out</span>';
   // brand first, then one row like the shop cards: name left, price right, family and size below
   return `${gallery(p)}
    <div data-pid="${esc(p.id)}" class="pinfo">${badge}<div class="phead"><h1><a class="pbrand" href="/?brand=${encodeURIComponent(p.brand)}" data-pa-id="brand-link">${esc(p.brand)}</a> <span class="pname">${esc(p.name)}</span></h1><p class="pprice">${money(p.price, p.currency)}</p>
    <p class="psub">${esc(p.family)} · ${esc(p.size_ml)} ml</p></div>
+   ${p.preorder ? `<div class="panel wait"><b>Delivery in ${esc(wait)}. Worth the wait.</b>Fakes are easy to find. We order yours straight from the dealer, so the bottle you open is 100% original.</div>` : ''}
    ${p.in_stock ? `<div style="display:flex;gap:10px"><button class="btn buy-btn mainadd" data-act="add" data-pa-id="add-main" style="flex:1">Add to bag</button><button class="btn alt" data-act="wish" data-pa-id="wish-main">♡ Wishlist</button></div>`
      : `<div class="panel"><b>Notify me when it is back</b><p class="muted sans" style="font-size:13px;margin:6px 0">We will send one email when it returns. No other marketing is sent from this request.</p><div style="display:flex;gap:8px"><input class="t" id="nem" type="email" placeholder="you@example.com" autocomplete="email" data-pa-mask><button class="btn" id="nbtn">Notify me</button></div><div id="nmsg"></div></div>`}
    <p class="pdesc">${esc(p.description)}</p><p class="pkind">${esc(p.category)}</p>

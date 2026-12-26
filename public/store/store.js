@@ -127,7 +127,7 @@ function card(p) {
   const w = wished.has(p.id), id = esc(p.id);
   return `<article class="card" data-pid="${id}">
     <div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph ${picsOf(p).length > 1 ? 'multi' : ''}" ${picsOf(p).length > 1 ? 'data-slides' : ''}>${imgTags(p)}</div></a>
-      ${p.preorder ? `<span class="soldout days"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6h12v10H2zM14 10h4l4 3v3h-8zM6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span class="vh">Delivery </span>${p.delivery.replace(' to ', '–')}</span>` : p.low ? `<span class="soldout">Only ${p.stock} left</span>` : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
+      ${p.low ? `<span class="soldout">Only ${p.stock} left</span>` : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
       <button class="heart ${w ? 'on' : ''}" data-act="wish" data-pa-id="wish-${id}" aria-label="Wishlist" aria-pressed="${w}">${w ? '♥' : '♡'}</button>
       ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">Add to bag</button>` : `<a class="quick" href="/product/${id}">Notify me</a>`}</div>
     <div class="cap"><a href="/product/${id}">${esc(p.name)}</a><span class="price">${money(p.price, p.currency)}</span></div>

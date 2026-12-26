@@ -245,4 +245,4 @@ table.cart img,.shopit img,.fb .it img,.sumline img{mix-blend-mode:multiply}
 .plist td:nth-child(3),.plist td:nth-child(4){white-space:nowrap}@media(max-width:600px){.plist th:nth-child(2),.plist td:nth-child(2){display:none}}
 select.t.dpick{appearance:none;-webkit-appearance:none;color:var(--ink);padding-right:40px;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2323211C' stroke-width='1.6'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center/20px;cursor:pointer}select.t.dpick:invalid{color:#6f675d}
 .card .soldout{max-width:calc(100% - 58px);line-height:1.35}
-.card .soldout.days{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.panel.wait{margin:0 0 18px;padding:14px 16px}.panel.wait b{display:block;margin-bottom:4px}

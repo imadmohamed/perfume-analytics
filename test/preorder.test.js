@@ -16,8 +16,8 @@ test('a perfume that takes 10 to 15 days is ordered like the others: cash or car
   const id = (await owner.post('/api/admin/products', { name: 'Far Away Oud', brand: 'X', price: 9000, stock: 0, preorder: true })).json.id, stock = (x = id) => db.get('SELECT stock FROM products WHERE id=?', x).stock;
   const old = await fetch(H.getBase() + '/preorder', { redirect: 'manual' }); assert.equal(old.status, 301); assert.equal(old.headers.get('location'), '/'); assert.doesNotMatch((await c.get('/sitemap.xml')).text, /preorder/);
   for (const u of ['/', '/product/' + id, '/faq', '/delivery-info', '/return-policy', '/cart', '/checkout', '/store.js']) assert.doesNotMatch((await c.get(u)).text, /pre-order/i, u);
-  assert.match((await c.get('/')).text, /Delivery <\/span>10–15 days/); assert.doesNotMatch((await c.get('/')).text, /introtile/);
-  const page = (await c.get('/product/' + id)).text; assert.match(page, /Delivery in 10 to 15 days/); assert.match(page, /schema\.org\/BackOrder/); assert.match(page, /id="badd"/);
+  assert.doesNotMatch((await c.get('/')).text, /10–15 days|10 to 15 days/); assert.doesNotMatch((await c.get('/')).text, /introtile/);
+  const page = (await c.get('/product/' + id)).text; assert.match(page, /Delivery in 10 to 15 days\. Worth the wait\./); assert.match(page, /straight from the dealer/); assert.doesNotMatch((await c.get('/product/citrus-medina')).text, /Worth the wait/); assert.match(page, /schema\.org\/BackOrder/); assert.match(page, /id="badd"/);
   // cash, together with a perfume in stock
   const had = stock('citrus-medina'); assert.equal((await add('citrus-medina')).status, 200); assert.equal((await add(id, 2)).status, 200); assert.equal((await add(id, 9)).status, 409);
   const s = (await c.post('/api/store/checkout/start')).json; assert.equal(s.cart.preorder, true); assert.equal(s.cart.preorder_time, '10 to 15 days');
