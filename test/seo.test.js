@@ -19,7 +19,7 @@ test('perfume page answers follow the stock and price', async () => {
   let h = (await get('/product/khamrah')).html; assert.match(h, /How much is Lattafa Khamrah in Sri Lanka\?/); assert.match(h, /costs LKR 13,000/); assert.match(h, /Yes\. It is in stock/);
   const p = data(h).find((x) => x['@type'] === 'Product'); assert.equal(p.offers.shippingDetails.shippingRate.value, 500); assert.ok(p.additionalProperty.length >= 3);
   H.db.run("UPDATE products SET stock=0 WHERE id='khamrah'"); h = (await get('/product/khamrah')).html; assert.match(h, /It is sold out now/); assert.doesNotMatch(h, /Yes\. It is in stock/);
-  assert.match((await get('/product/oud-wood')).html, /No\. This is a pre-order perfume/);
+  assert.match((await get('/product/oud-wood')).html, /Yes\. You pay in cash when the parcel arrives, in 10 to 15 days/);
   assert.equal(p.offers.hasMerchantReturnPolicy.merchantReturnDays, 5); assert.equal(p.offers.shippingDetails.deliveryTime.transitTime.maxValue, 1);
 });
 test('the questions page is readable for search engines', async () => {

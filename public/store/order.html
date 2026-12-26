@@ -16,7 +16,7 @@ const back = new URLSearchParams(location.search).get('pay'); let tries = 0;
       const b = $('#again'); if (b) b.onclick = () => { b.disabled = true; payNow(o.pay); };
       return;
     }
-    $('#view').innerHTML = `<div class="panel"><h1>Thank you for your order</h1><p>Order <b data-pa-mask>${esc(o.order_id)}</b> is confirmed. Total ${money(o.total, o.currency)} · ${o.payment_method === 'cod' ? 'cash on delivery' : 'paid by card'}.</p>${o.preorder_time ? `<p class="wait"><b>This is a pre-order.</b> Delivery takes ${o.preorder_time}. We will message you when it is on its way.</p>` : ''}${o.items.map((i) => `<div class="sum"><span>${i.quantity} × ${esc(i.name)}</span><span>${money(i.price * i.quantity, o.currency)}</span></div>`).join('')}<br><a class="btn" href="/">Continue shopping</a></div>`;
+    $('#view').innerHTML = `<div class="panel"><h1>Thank you for your order</h1><p>Order <b data-pa-mask>${esc(o.order_id)}</b> is confirmed. Total ${money(o.total, o.currency)} · ${o.payment_method === 'cod' ? 'cash on delivery' : 'paid by card'}.</p>${o.preorder_time ? `<p class="wait"><b>Delivery in ${o.preorder_time}.</b> We will message you when it is on its way.</p>` : ''}${o.items.map((i) => `<div class="sum"><span>${i.quantity} × ${esc(i.name)}</span><span>${money(i.price * i.quantity, o.currency)}</span></div>`).join('')}<br><a class="btn" href="/">Continue shopping</a></div>`;
     fire(o.event); // purchase pixels fire with the SAME event_id as the server-side CAPI / Measurement Protocol copy
   } catch (e) { $('#view').innerHTML = `<div class="panel"><p>${esc(e.message)}</p></div>`; }
 })();

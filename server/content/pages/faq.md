@@ -1,9 +1,9 @@
 title: Questions and answers
-description: Short answers about paying, delivery, originals, perfume for hot weather, returns and pre-orders at Ceylon Dusk.
+description: Short answers about paying, delivery, originals, perfume for hot weather and returns at Ceylon Dusk.
 ---
 ## How can I pay?
 
-In cash when your order arrives, for perfumes in stock. Pre-order perfumes are paid by card only.
+In cash when your order arrives.
 
 ## How much is delivery?
 
@@ -11,7 +11,7 @@ LKR {fee}, or free when your order is LKR {over} or more. More in [delivery info
 
 ## How long does delivery take?
 
-Perfumes in stock reach you within {days} working days. Pre-orders take {wait}.
+Perfumes in stock reach you within {days} working days. Perfumes marked "{wait}" take that long, because we get the bottle for you after you order.
 
 ## Are your perfumes original?
 
@@ -24,10 +24,6 @@ A light, fresh perfume is usually the best choice: look for citrus, apple or sea
 ## Can I return a perfume?
 
 Yes, within {ret} days if the bottle is not opened. More in our [return policy](/return-policy).
-
-## What is a pre-order?
-
-A perfume we do not keep in stock. We get it for you after you pay, and it reaches you in {wait}.
 
 ## Where is my order?
 

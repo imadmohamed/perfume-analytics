@@ -278,7 +278,7 @@ const sentOf = (pid, ch) => db.all("SELECT id, kind, status, error, sent_at FROM
 const smsOf = (pid) => sentOf(pid, 'sms'), mailOf = (pid) => sentOf(pid, 'email');
 function orderRow(o) {
   const a = o.ship_addr_enc ? JSON.parse(C.decrypt(o.ship_addr_enc) || '{}') : {};
-  return { order_id: o.public_id, created_at: o.created_at, status: o.status, final: o.status === 'cancelled' || (o.status === 'delivered' && !!o.final_at), subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref, preorder: !!o.preorder, due_by: o.preorder && o.paid_at && !['delivered', 'cancelled'].includes(o.status) ? o.paid_at + require('../services/commerce').PREORDER.max_days * 864e5 : null,
+  return { order_id: o.public_id, created_at: o.created_at, status: o.status, final: o.status === 'cancelled' || (o.status === 'delivered' && !!o.final_at), subtotal: o.subtotal, shipping: o.shipping, total: o.total, currency: o.currency, payment_method: o.payment_method, payment_status: o.payment_status, payment_ref: o.payment_ref, preorder: !!o.preorder, due_by: o.preorder && (o.paid_at || o.payment_method === 'cod') && !['delivered', 'cancelled'].includes(o.status) ? (o.paid_at || o.created_at) + require('../services/commerce').PREORDER.max_days * 864e5 : null,
     name: o.ship_name_enc ? C.decrypt(o.ship_name_enc) : '', phone: o.ship_phone_enc ? C.decrypt(o.ship_phone_enc) : '', address: [a.line1, a.city, a.country].filter(Boolean).join(', '),
     customer_id: o.customer_id ? crm.publicId(o.customer_id) : null, items: db.all('SELECT product_id, name, qty, price FROM order_items WHERE order_id=?', o.id), sms: smsOf(o.public_id), mail: mailOf(o.public_id) };
 }

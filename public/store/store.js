@@ -28,7 +28,7 @@ function layout(active) {
   document.body.insertAdjacentHTML('afterbegin', `<header class="top"><div class="in">
     <button class="burger" id="burger" aria-label="Menu" aria-expanded="false">${ICON.menu}</button>
     <a class="logo" href="/" data-pa-id="logo" aria-label="Ceylon Dusk home"><img src="/brand/logo-dusk.svg" alt="Ceylon Dusk" width="178" height="38"></a>
-    <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/preorder"${on('/preorder')} data-pa-id="nav-preorder">Pre-order</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
+    <nav id="mainnav"><a href="/"${on('/')} data-pa-id="nav-shop">Shop</a><a href="/blog"${location.pathname.startsWith('/blog') ? ' class="on"' : ''} data-pa-id="nav-blog">Blog</a></nav>
     <div class="icons"><button id="searchbtn" aria-label="Search" aria-expanded="false" data-pa-id="nav-search">${ICON.search}</button>
       <a href="/account" aria-label="Account" data-pa-id="nav-account">${ICON.user}</a><a class="hide-m" href="/wishlist" aria-label="Wishlist" data-pa-id="nav-wishlist">${ICON.heart}</a>
       <a href="/cart" aria-label="Bag" data-pa-id="nav-bag">${ICON.bag}<span class="bagcount" id="bagcount" data-n="0">0</span></a></div>
@@ -39,7 +39,7 @@ function layout(active) {
     <div class="cols">${col('Ceylon Dusk', li('/about-us', 'About us', 'about') + li('/contact-us', 'Contact us', 'contact') + li('/privacy-policy', 'Privacy policy', 'policy') + li('/blog', 'Blog', 'blog'))}
     ${col('Support', li('/delivery-info', 'Delivery info', 'delivery') + li('/return-policy', 'Return policy', 'returns') + li('/faq', 'FAQ', 'faq') + '<li><button type="button" id="fpriv" data-pa-id="privacy-settings">Privacy settings</button></li>')}
     ${col('Account', li('/account', 'My account', 'account') + li('/wishlist', 'Wishlist', 'wishlist') + li('/cart', 'My bag', 'bag'))}
-    ${col('Shop', li('/', 'All perfumes', 'shop') + li('/preorder', 'Pre-order', 'preorder'))}</div>
+    ${col('Shop', li('/', 'All perfumes', 'shop'))}</div>
     <div class="legal"><span>© ${new Date().getFullYear()} Ceylon Dusk. All rights reserved.</span><button type="button" id="ftop" aria-label="Back to top" data-pa-id="back-to-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></footer>`);
   $('#ftop').onclick = () => scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
   $('#fpriv').onclick = () => window.PA && PA.openPreferences();
@@ -127,9 +127,9 @@ function card(p) {
   const w = wished.has(p.id), id = esc(p.id);
   return `<article class="card" data-pid="${id}">
     <div class="ph-wrap"><a class="stretch" href="/product/${id}" data-pa-id="card-${id}"><div class="ph ${picsOf(p).length > 1 ? 'multi' : ''}" ${picsOf(p).length > 1 ? 'data-slides' : ''}>${imgTags(p)}</div></a>
-      ${p.preorder ? '<span class="soldout">Pre-order</span>' : p.low ? `<span class="soldout">Only ${p.stock} left</span>` : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
+      ${p.preorder ? `<span class="soldout days"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6h12v10H2zM14 10h4l4 3v3h-8zM6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg><span class="vh">Delivery </span>${p.delivery.replace(' to ', '–')}</span>` : p.low ? `<span class="soldout">Only ${p.stock} left</span>` : p.in_stock ? '' : '<span class="soldout">Sold out</span>'}
       <button class="heart ${w ? 'on' : ''}" data-act="wish" data-pa-id="wish-${id}" aria-label="Wishlist" aria-pressed="${w}">${w ? '♥' : '♡'}</button>
-      ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">${p.preorder ? 'Pre-order' : 'Add to bag'}</button>` : `<a class="quick" href="/product/${id}">${p.preorder ? 'Opens soon' : 'Notify me'}</a>`}</div>
+      ${p.in_stock ? `<button class="quick" data-act="add" data-pa-id="add-${id}">Add to bag</button>` : `<a class="quick" href="/product/${id}">Notify me</a>`}</div>
     <div class="cap"><a href="/product/${id}">${esc(p.name)}</a><span class="price">${money(p.price, p.currency)}</span></div>
     <div class="sub">${esc(p.family)} · ${esc(p.size_ml)} ml</div></article>`;
 }

@@ -100,11 +100,11 @@ function onOrderPlaced(order, customerId, items, ship) {
   const v = {
     ...baseVars(c), order_id: order.public_id,
     order_date: new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: S.get('timezone') }).format(new Date(order.created_at)),
-    payment_method: (PAY_LABEL[order.payment_method] || String(order.payment_method || '')) + (order.preorder ? ` (pre-order, delivery in ${commerce.PREORDER.text})` : ''),
+    payment_method: (PAY_LABEL[order.payment_method] || String(order.payment_method || '')) + (order.preorder ? ` (delivery in ${commerce.PREORDER.text})` : ''),
     items: items.map((i) => `- ${i.qty} x ${i.name}: ${money(i.qty * i.price)}`).join('\n'),
     subtotal: money(order.subtotal), delivery: order.shipping ? money(order.shipping) : 'Free', total: money(order.total),
     ship_to: [ship?.name, ship?.line1, [ship?.city, ship?.country].filter(Boolean).join(', ')].filter(Boolean).join('\n'),
-    shop_url_plain: origin(), payment_short: (order.payment_method === 'cod' ? 'cash on delivery' : 'paid by card') + (order.preorder ? `. Pre-order: delivery in ${commerce.PREORDER.text}` : ''),
+    shop_url_plain: origin(), payment_short: (order.payment_method === 'cod' ? 'cash on delivery' : 'paid by card') + (order.preorder ? `. Delivery in ${commerce.PREORDER.text}` : ''),
   };
   const ref = 'order:' + order.public_id, key = 'order_confirmation:' + order.public_id; let queued = false;
   const te = template('order_confirmation', 'email'), ts = template('order_confirmation', 'sms');

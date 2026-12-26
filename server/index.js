@@ -77,7 +77,7 @@ function mountStore(app) {
   app.use('/vendor', express.static(path.join(PUB, 'vendor'), { maxAge: '7d' }));
   const share = require('./services/share');
   app.get('/product/:id', (req, res) => res.set('Cache-Control', 'no-cache').type('html').status(share.exists(req.params.id) ? 200 : 404).send(share.productPage(req.params.id)));
-  app.get('/preorder', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.preorderPage()));
+  app.get('/preorder', (req, res) => res.redirect(301, '/')); // the page is gone: these perfumes are in the shop with the others
   app.get(Object.keys(share.INFO).map((k) => '/' + k), (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.infoPage(req.path.slice(1).replace(/\/$/, ''))));
   app.get(['/brands/:slug', '/perfumes/:slug'], (req, res, next) => { const html = share.listPage(req.path.replace(/\/$/, '')); if (!html) return next(); res.set('Cache-Control', 'no-cache').type('html').send(html); });
   app.get('/blog', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(share.blogPage()));

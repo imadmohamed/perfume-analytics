@@ -9,7 +9,7 @@ You have {ret} days from the day your parcel arrives to ask for a return.
 | The bottle is damaged, or it is the wrong perfume | A new bottle, or your money back | We do |
 | You changed your mind, and the bottle is not opened | Your money back for the perfume | You do |
 | You changed your mind, and the bottle is opened or used | No return | |
-| A pre-order takes longer than {wait} | You can cancel and get all your money back | |
+| A perfume marked "{wait}" takes longer than that | You can cancel. If you have paid, you get all your money back | |
 
 ## Damaged or wrong parcel
 
@@ -27,6 +27,6 @@ The bottle must be unused, in its own box, with the seal and wrap as you receive
 
 Paid in cash? We need a bank account in your name for the refund. Please send it only by email to the address above. We never ask for your card number, password or a code.
 
-## Pre-order perfumes
+## Perfumes marked "{wait}"
 
-A pre-order reaches you in {wait} after you pay. If it takes longer, you can cancel it and get all your money back.
+These reach you in {wait} after you order. If it takes longer, you can cancel the order. If you have paid, you get all your money back.

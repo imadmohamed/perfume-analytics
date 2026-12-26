@@ -24,13 +24,14 @@ function newBasket(res) {
 }
 
 const galleryOf = (p) => { const a = parse(p.images).filter((x) => typeof x === 'string'); if (!a.length && p.image_url) a.push(p.image_url); return a.length ? a : [`/img/${p.id}.svg`]; };
-// Pre-order perfumes are bought for the customer after payment: card only, no shelf stock, and never in one bag with stocked perfumes.
+// "preorder" perfumes are ordered like every other one, but we get the bottle after the order: no shelf stock, 10 to 15 days to deliver.
+// Buyers never read the word pre-order (owner's wish, 26 Dec 2026): they only see the delivery time.
 const PREORDER = { text: '10 to 15 days', max_days: 15 };
 const product = (p) => p && ({
-  preorder: !!p.preorder, preorder_open: !!p.preorder && payhere.enabled(),
+  preorder: !!p.preorder, delivery: p.preorder ? PREORDER.text : '',
   id: p.id, sku: p.sku, name: p.name, brand: p.brand, category: p.category, gender: p.gender, family: p.family,
   notes: { top: parse(p.top_notes), heart: parse(p.heart_notes), base: parse(p.base_notes) },
-  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, low: !p.preorder && p.stock > 0 && p.stock <= S.get('stock_alert').low_tag_at, in_stock: p.preorder ? payhere.enabled() : p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
+  price: p.price, currency: p.currency, size_ml: p.size_ml, stock: p.stock, low: !p.preorder && p.stock > 0 && p.stock <= S.get('stock_alert').low_tag_at, in_stock: !!p.preorder || p.stock > 0, hue: p.hue, description: p.description, image: galleryOf(p)[0], images: galleryOf(p),
 });
 
 // Sri Lanka delivery rules (LKR)
@@ -45,7 +46,7 @@ function cartView(cartId) {
   const subtotal = items.reduce((a, x) => a + x.qty * x.price, 0);
   const shipping = items.length ? (subtotal >= FREE_DELIVERY_OVER ? 0 : DELIVERY_FEE) : 0;
   return {
-    preorder: items.some((x) => x.preorder), mixed: new Set(items.map((x) => !!x.preorder)).size > 1, preorder_time: PREORDER.text,
+    preorder: items.some((x) => x.preorder), preorder_time: PREORDER.text,
     id: cartId, status: cart?.status || 'open', currency: S.get('currency'),
     items: items.map((x) => ({ ...x, line: x.qty * x.price, image: galleryOf({ id: x.product_id, images: x.images, image_url: x.image_url })[0] })),
     count: items.reduce((a, x) => a + x.qty, 0), subtotal, shipping, total: subtotal + shipping, free_delivery_over: FREE_DELIVERY_OVER,

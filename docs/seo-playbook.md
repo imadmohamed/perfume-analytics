@@ -28,6 +28,8 @@ Goal: be the first result people in Sri Lanka see for the perfumes we sell, and 
 | Wednesday | Words and links: write one article draft that answers a real question buyers in Sri Lanka ask (not one we already have). Link articles, perfumes and brand pages to each other. |
 | Friday | Health and a deeper AEO look: ask five buyers' questions as a web search and note which pages are quoted and whether we are. Check speed on a phone, pictures, structured data and broken links. Then the week report for the owner: what was done, what moved, the ONE thing only he can do that would help most. |
 
+Note (26 Dec 2026, owner's wish): buyers never read the word "pre-order". Perfumes not in stock are ordered like the others and marked with their delivery time, 10 to 15 days.
+
 ## Target phrases
 
 - Per perfume: "<brand> <name> price in Sri Lanka", "<name> Sri Lanka" (Khamrah, Yara, Asad, 9 PM, Hawas, Club de Nuit first)

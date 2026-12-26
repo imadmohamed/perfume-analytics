@@ -31,7 +31,6 @@ const evItem = (p, qty) => ({ id: p.id, item_id: p.id, name: p.name, price: p.pr
 r.get('/products', h((req, res) => {
   const { q, category, family, gender, brand, note, sort, log } = req.query;
   let rows = db.all('SELECT * FROM products WHERE active=1').map(commerce.product);
-  if (req.query.preorder === '1') rows = rows.filter((p) => p.preorder); // the shop page shows everything; pre-order perfumes carry a badge
   if (category) rows = rows.filter((p) => p.category === category);
   if (family) rows = rows.filter((p) => p.family === family);
   if (gender) rows = rows.filter((p) => p.gender === gender);
@@ -89,10 +88,7 @@ r.post('/cart/items', h((req, res) => {
   const p = db.get('SELECT * FROM products WHERE id=? AND active=1', req.body.product_id);
   if (!p) return res.status(404).json({ error: 'Product not found' });
   const existing = db.get('SELECT qty FROM cart_items WHERE cart_id=? AND product_id=?', c.id, p.id)?.qty || 0;
-  if (p.preorder && !payhere.enabled()) return res.status(409).json({ error: 'Pre-orders open soon, when card payment is ready' });
-  const inBag = commerce.cartView(c.id).items.filter((i) => i.product_id !== p.id);
-  if (inBag.some((i) => !!i.preorder !== !!p.preorder)) return res.status(409).json({ error: p.preorder ? 'Pre-order perfumes need their own order. Please finish or empty your bag first.' : 'Your bag has a pre-order perfume. Please finish that order first.' });
-  if (p.preorder && existing + qty > 10) return res.status(409).json({ error: 'You can pre-order up to 10 at a time' });
+  if (p.preorder && existing + qty > 10) return res.status(409).json({ error: 'You can order up to 10 at a time' });
   if (!p.preorder && existing + qty > p.stock) return res.status(409).json({ error: p.stock ? `Only ${p.stock} left in stock` : 'Sold out' });
   commerce.touchCart(c.id, c);
   db.run('INSERT INTO cart_items(cart_id,product_id,qty,price,added_at) VALUES(?,?,?,?,?) ON CONFLICT(cart_id,product_id) DO UPDATE SET qty=qty+excluded.qty, price=excluded.price', c.id, p.id, qty, p.price, Date.now());
@@ -260,9 +256,6 @@ r.post('/checkout/complete', orderLimit, h((req, res) => {
   if (!commerce.DISTRICTS.includes(addr.city)) return res.status(400).json({ error: 'Please choose your district from the list' });
   if (!['cod', 'card_hosted'].includes(b.payment_method)) return res.status(400).json({ error: 'Choose a payment method' });
   const card = b.payment_method === 'card_hosted';
-  if (view.mixed) return res.status(409).json({ error: 'Pre-order perfumes need their own order. Please remove them or the other items from your bag.' });
-  if (view.preorder && !card) return res.status(400).json({ error: 'Pre-order perfumes are paid by card only. Cash on delivery is not available for them.' });
-  if (view.preorder && !payhere.enabled()) return res.status(400).json({ error: 'Pre-orders open soon, when card payment is ready.' });
   if (card && !payhere.enabled()) return res.status(400).json({ error: 'Card payment is not available yet. Please choose cash on delivery.' });
   const loggedIn = crm.currentCustomer(req);
   const phone = C.normPhone(b.phone || (loggedIn?.phone_enc ? C.decrypt(loggedIn.phone_enc) : ''));
