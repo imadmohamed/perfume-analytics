@@ -1,5 +1,5 @@
 title: Questions and answers
-description: Short answers about paying, delivery, pre-orders, feedback and your data at Ceylon Dusk.
+description: Short answers about paying, delivery, originals, perfume for hot weather, returns and pre-orders at Ceylon Dusk.
 ---
 ## How can I pay?
 
@@ -16,6 +16,10 @@ Perfumes in stock reach you within {days} working days. Pre-orders take {wait}.
 ## Are your perfumes original?
 
 Yes. Every perfume we sell is 100% original, made by the brand on the box.
+
+## Which perfume is best for hot, humid weather in Sri Lanka?
+
+A light, fresh perfume is usually the best choice: look for citrus, apple or sea notes. {fresh} Sweet and spicy scents feel stronger in the heat, so keep them for the evening or use one spray.
 
 ## Can I return a perfume?
 

@@ -42,3 +42,14 @@ test('only changed public pages are announced to search engines', async () => {
   assert.equal((await get(`/${N.KEY}.txt`)).html, N.KEY);
 });
 test('the article about originals waits as a draft', async () => { assert.equal((await get('/blog/are-ceylon-dusk-perfumes-original')).status, 404); });
+test('the hot weather answer names only fresh perfumes in stock, on the page and in the search data', async () => {
+  const read = async () => { const h = (await get('/faq')).html; return { h, a: data(h).find((x) => x['@type'] === 'FAQPage').mainEntity.find((q) => /hot, humid weather/.test(q.name)).acceptedAnswer.text }; };
+  let { h, a } = await read(); assert.match(h, /href="\/product\/hawas-ice"/); assert.match(a, /^A light, fresh perfume/); assert.match(a, /Rasasi Hawas Ice \(100 ml, LKR 13,100\)/); assert.doesNotMatch(a, /Khamrah|[{\[]/);
+  H.db.run("UPDATE products SET stock=0 WHERE id='hawas-ice'"); ({ h, a } = await read()); assert.doesNotMatch(a, /Hawas Ice/); assert.match(a, /Hawas for Him/);
+  H.db.run("UPDATE products SET stock=0 WHERE family='Fresh'"); ({ a } = await read()); assert.match(a, /sold out now/);
+});
+test('articles link to the brand and kind pages that fit them', async () => {
+  const set = (slug) => H.db.run("UPDATE posts SET status='published', publish_at=1 WHERE slug=?", slug), links = async (slug) => (await get('/blog/' + slug)).html.split('See the perfumes</h2>')[1].split('</nav>')[0];
+  let l = await links('sri-lanka-spices-in-perfume'); assert.match(l, /\/brands\/lattafa"/); assert.match(l, /\/perfumes\/unisex"/); assert.doesNotMatch(l, /armaf|women/);
+  set('edt-edp-parfum-difference'); l = await links('edt-edp-parfum-difference'); assert.match(l, /\/brands\/armaf"/); assert.match(l, /\/perfumes\/women"/);
+});

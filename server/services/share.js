@@ -104,6 +104,11 @@ function LISTS() {
     .filter((l) => l.items.length > 1); // one perfume alone is no list: its own page says it all
 }
 const brandList = (b) => LISTS().find((l) => l.kind === 'brand' && l.key === b);
+// the brand and kind pages that fit an article: those of its perfumes, or all of them when it is about no perfume in particular
+function listsFor(ids) {
+  const ps = ids.map(find).filter(Boolean), all = LISTS(), fit = all.filter((l) => ps.some((p) => (l.kind === 'brand' ? p.brand : p.gender) === l.key));
+  return fit.length ? fit : all;
+}
 const listLinks = (lists) => `<nav class="lists" aria-label="Shop by brand and kind">${lists.map((l) => `<a href="${l.path}">${esc(l.name)}</a>`).join('')}</nav>`;
 function listPage(path) {
   const all = LISTS(), l = all.find((x) => x.path === path); if (!l) return null;
@@ -164,9 +169,15 @@ function postPage(slug, preview) {
   const p = preview || blog.find(slug); if (!p) return null;
   const url = `${origin()}/blog/${p.slug}`, at = p.publish_at || Date.now(), image = p.cover ? abs(coverOf(p)) : `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`;
   const buy = blog.products(p).map(find).filter(Boolean).map((x) => `<a class="shopit" href="/product/${encodeURIComponent(x.id)}"><img src="${esc(x.image)}" alt="${esc(fullName(x))}" loading="lazy"><span><b>${esc(fullName(x))}</b>${esc(x.size_ml)} ml · ${esc(money(x))}<i>${x.in_stock ? 'See it in the shop' : 'Sold out for now'}</i></span></a>`).join('');
+  const lists = listsFor(blog.products(p));
   const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: S.get('timezone') }).format(new Date(at));
-  return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(coverOf(p))}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${postRow(blog.live(3, p.id), 'Read next')}</main>`),
+  return withTags(shell(`<main><article class="article"><p class="crumb"><a href="/">Shop</a> / <a href="/blog">Blog</a></p><h1>${esc(p.title)}</h1><p class="by"><time datetime="${day(at)}">${date}</time> · ${blog.minutes(p)} min read</p>${p.cover ? `<img class="cover" src="${esc(coverOf(p))}" alt="" width="1200" height="630">` : ''}<div class="body">${blog.render(p.body)}</div>${buy ? `<div class="buy">${buy}</div>` : ''}</article>${lists.length ? `<section class="posts-sec"><h2>See the perfumes</h2>${listLinks(lists)}</section>` : ''}${postRow(blog.live(3, p.id), 'Read next')}</main>`),
     { title: p.title, desc: p.description, type: 'article', url, image, extra: ld({ '@type': 'BlogPosting', headline: p.title, description: p.description, image, datePublished: day(at), dateModified: day(Math.max(at, p.updated_at || at)), mainEntityOfPage: url, author: { '@type': 'Organization', name: 'Ceylon Dusk', url: origin() + '/' }, publisher: { '@type': 'Organization', name: 'Ceylon Dusk', logo: { '@type': 'ImageObject', url: LOGO() } } }) + crumbs(['Shop', '/'], ['Blog', '/blog'], [p.title, '/blog/' + p.slug]) });
+}
+// "Which perfume for hot weather?" names only perfumes of the fresh family that are in stock today, with today's price
+function freshNow() {
+  const l = db.all("SELECT * FROM products WHERE active=1 AND family='Fresh'").map(commerce.product).filter((p) => p.in_stock && !p.preorder).sort((a, b) => a.price - b.price).slice(0, 5);
+  return l.length ? `Our fresh perfumes in stock now: ${l.map((p) => `[${fullName(p)}](/product/${encodeURIComponent(p.id)}) (${p.size_ml} ml, ${money(p)})`).join(', ')}.` : 'Our fresh perfumes are sold out now.';
 }
 // ---------- information pages (server/content/pages) ----------
 const INFO = Object.fromEntries(fs.readdirSync(path.join(__dirname, '../content/pages')).filter((f) => f.endsWith('.md')).map((f) => {
@@ -175,7 +186,7 @@ const INFO = Object.fromEntries(fs.readdirSync(path.join(__dirname, '../content/
 }));
 function infoPage(slug) { // prices and times come from the shop itself, so these pages cannot say something else than the bag
   const p = INFO[slug]; if (!p) return null;
-  const t = S.get('retention'), v = { fee: commerce.DELIVERY_FEE.toLocaleString('en-US'), over: commerce.FREE_DELIVERY_OVER.toLocaleString('en-US'), wait: commerce.PREORDER.text, days: commerce.DELIVERY_DAYS, ret: commerce.RETURN_DAYS, stat: t.events_days, rec: t.recordings_days, msg: t.outbox_days, cust: t.inactive_customer_months };
+  const t = S.get('retention'), v = { fee: commerce.DELIVERY_FEE.toLocaleString('en-US'), over: commerce.FREE_DELIVERY_OVER.toLocaleString('en-US'), wait: commerce.PREORDER.text, days: commerce.DELIVERY_DAYS, ret: commerce.RETURN_DAYS, fresh: slug === 'faq' ? freshNow() : '', stat: t.events_days, rec: t.recordings_days, msg: t.outbox_days, cust: t.inactive_customer_months };
   const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m), body = blog.render(fill(p.body)).replace(/\borders@ceylondusk\.lk\b/g, '<a href="mailto:$&">$&</a>');
   return withTags(shell(`<main><article class="article"><h1>${esc(p.title)}</h1><div class="body">${body}</div></article></main>`), { title: p.title, tab: `${p.title} · Ceylon Dusk`, desc: fill(p.desc), type: 'website', url: `${origin()}/${slug}`, image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, extra: crumbs(['Shop', '/'], [p.title, '/' + slug]) + (slug === 'faq' ? faqData(body) : '') });
 }
