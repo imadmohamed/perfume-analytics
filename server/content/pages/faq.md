@@ -1,6 +1,14 @@
 title: Questions and answers
-description: Short answers about paying, delivery, originals, perfume for hot weather and returns at Ceylon Dusk.
+description: What Ceylon Dusk is, and short answers about paying, delivery, originals, perfume for hot weather and returns at Ceylon Dusk.
 ---
+## What is Ceylon Dusk?
+
+Ceylon Dusk (ceylondusk.lk) is an online perfume shop in Sri Lanka. {shop} We deliver across Sri Lanka. More [about us](/about-us).
+
+## Is ceylondusk.lk a real shop?
+
+Yes. You pay in cash when the parcel arrives, not before. You can return an unopened bottle within {ret} days, and a damaged or wrong one is replaced or paid back. You can [write to us](/contact-us) before you order.
+
 ## How can I pay?
 
 In cash when your order arrives.

@@ -53,3 +53,10 @@ test('articles link to the brand and kind pages that fit them', async () => {
   let l = await links('sri-lanka-spices-in-perfume'); assert.match(l, /\/brands\/lattafa"/); assert.match(l, /\/perfumes\/unisex"/); assert.doesNotMatch(l, /armaf|women/);
   set('edt-edp-parfum-difference'); l = await links('edt-edp-parfum-difference'); assert.match(l, /\/brands\/armaf"/); assert.match(l, /\/perfumes\/women"/);
 });
+test('who we are is said the same way on the FAQ, about us and in the search data, from the shop itself', async () => {
+  const all = H.db.all('SELECT price FROM products WHERE active=1').map((r) => r.price), lo = Math.min(...all).toLocaleString('en-US'), hi = Math.max(...all).toLocaleString('en-US');
+  const says = new RegExp(`We sell ${all.length} perfumes from \\d+ brands, such as [^.]+, priced from LKR ${lo} to LKR ${hi}\\.`);
+  const f = data((await get('/faq')).html).find((x) => x['@type'] === 'FAQPage').mainEntity, about = (await get('/about-us')).html;
+  assert.match(f.find((q) => q.name === 'What is Ceylon Dusk?').acceptedAnswer.text, says); assert.match(f.find((q) => q.name === 'Is ceylondusk.lk a real shop?').acceptedAnswer.text, /^Yes\. You pay in cash when the parcel arrives/);
+  assert.match(about, says); for (const h of [about, (await get('/')).html]) { const o = data(h).find((x) => x['@type'] === 'OnlineStore'); assert.match(o.description, says); assert.equal(o.alternateName, 'ceylondusk.lk'); }
+});

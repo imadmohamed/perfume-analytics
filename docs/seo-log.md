@@ -1,5 +1,11 @@
 # SEO log (newest first)
 
+## 26 December 2026 (asked for by the owner, second update of the day)
+- Why: Google's AI Overview told the owner "There isn't an indexed website or public catalog for ceylondusk.lk" and named two other shops. That is wrong: Search Console says the home page is indexed, "Search generative AI" is on Include, robots.txt is valid.
+- Found: no page of ours answered "What is Ceylon Dusk?" or "Is ceylondusk.lk a real shop?".
+- Done: both questions on `/faq`; the same facts on `/about-us` and in the shop's search data (home page and about us), with the site address as a second name. Number of perfumes, brands and prices come from the shop's data.
+- Open: links from the shop's search data to its own Facebook and Instagram pages (`sameAs`), when the owner gives the links. Next look: search our own name again on Monday. Next questions stay "Khamrah or 9 PM" and "best for men under 15,000 rupees".
+
 ## 26 December 2026 (extra run, SEO and AEO)
 - SEO done: every article page now has a "See the perfumes" block that links to the brand and kind pages of its perfumes (all of them when the article names no perfume). It is in the article template (`share.js`, `listsFor`), so the owner's published text was not touched.
 - AEO done: new question on `/faq`, "Which perfume is best for hot, humid weather in Sri Lanka?". Why this one: no Sri Lankan page was among the results. The perfumes and prices come from the shop's data (family Fresh, in stock, not pre-order, five cheapest). The FAQ search data says the same.

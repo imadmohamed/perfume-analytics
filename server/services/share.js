@@ -139,10 +139,18 @@ function productPage(id) {
     extra: data + crumbs(['Shop', '/'], ...(brandList(p.brand) ? [[p.brand, brandList(p.brand).path]] : []), [p.name, `/product/${encodeURIComponent(p.id)}`]),
     fill: { VIEW: productView.view(p, commerce.PREORDER.text, { fee: commerce.DELIVERY_FEE, over: commerce.FREE_DELIVERY_OVER, days: commerce.DELIVERY_DAYS, ret: commerce.RETURN_DAYS, full: fullName(p), more: [brandList(p.brand), LISTS().find((l) => l.kind === 'for' && l.key === p.gender)].filter(Boolean) }), POSTS: postRow(blog.forProduct(p.id), 'Read before you buy') } });
 }
+// who we are, said the same way to people (about us, FAQ) and to search engines (home page, about us); brands and prices come from the shop
+function shopNow() {
+  const l = db.all('SELECT * FROM products WHERE active=1').map(commerce.product).sort((a, b) => a.price - b.price); if (!l.length) return '';
+  const n = {}; l.forEach((p) => (n[p.brand] = (n[p.brand] || 0) + 1));
+  const brands = Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b)), top = brands.slice(0, 4), names = top.length > 1 ? `${top.slice(0, -1).join(', ')} and ${top.at(-1)}` : top[0];
+  return `We sell ${l.length} perfumes from ${brands.length} brands, ${brands.length > top.length ? 'such as' : 'which are'} ${names}, priced from ${money(l[0])} to ${money(l.at(-1))}.`;
+}
+const storeData = () => ld({ '@type': 'OnlineStore', '@id': origin() + '/#store', name: 'Ceylon Dusk', alternateName: 'ceylondusk.lk', description: `Ceylon Dusk is an online perfume shop in Sri Lanka. ${shopNow()}`.trim(), url: origin() + '/', logo: LOGO(), slogan: 'Where Arabian scents meet Sri Lankan cinnamon', areaServed: 'LK', ...(cfg.SMTP_USER ? { email: cfg.SMTP_USER } : {}) });
 function homePage() {
   const list = db.all('SELECT * FROM products WHERE active=1').map(commerce.product).sort(byName), cards = list.map(card), desc = 'Arabian perfumes delivered across Sri Lanka by Ceylon Dusk. Cash on delivery. Where Arabian scents meet Sri Lankan cinnamon.';
   return withTags(page('index.html'), { title: 'Perfumes', tab: 'Arabian Perfumes in Sri Lanka · Ceylon Dusk', type: 'website', url: origin() + '/', image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, desc,
-    extra: ld({ '@type': 'OnlineStore', name: 'Ceylon Dusk', url: origin() + '/', logo: LOGO(), slogan: 'Where Arabian scents meet Sri Lankan cinnamon', areaServed: 'LK', ...(cfg.SMTP_USER ? { email: cfg.SMTP_USER } : {}) }) + ld({ '@type': 'WebSite', name: 'Ceylon Dusk', url: origin() + '/' }) + itemList('Arabian perfumes in Sri Lanka', list),
+    extra: storeData() + ld({ '@type': 'WebSite', name: 'Ceylon Dusk', alternateName: 'ceylondusk.lk', url: origin() + '/' }) + itemList('Arabian perfumes in Sri Lanka', list),
     fill: { H1: '<h1 class="vh">Arabian perfumes in Sri Lanka</h1>', GRID: cards.join(''), POSTS: (LISTS().length ? `<section class="posts-sec"><h2>Shop by brand and kind</h2>${listLinks(LISTS())}</section>` : '') + postRow(blog.live(3), 'From our blog') } });
 }
 // ---------- blog ----------
@@ -174,9 +182,9 @@ const INFO = Object.fromEntries(fs.readdirSync(path.join(__dirname, '../content/
 }));
 function infoPage(slug) { // prices and times come from the shop itself, so these pages cannot say something else than the bag
   const p = INFO[slug]; if (!p) return null;
-  const t = S.get('retention'), v = { fee: commerce.DELIVERY_FEE.toLocaleString('en-US'), over: commerce.FREE_DELIVERY_OVER.toLocaleString('en-US'), wait: commerce.PREORDER.text, days: commerce.DELIVERY_DAYS, ret: commerce.RETURN_DAYS, fresh: slug === 'faq' ? freshNow() : '', stat: t.events_days, rec: t.recordings_days, msg: t.outbox_days, cust: t.inactive_customer_months };
+  const t = S.get('retention'), v = { fee: commerce.DELIVERY_FEE.toLocaleString('en-US'), over: commerce.FREE_DELIVERY_OVER.toLocaleString('en-US'), wait: commerce.PREORDER.text, days: commerce.DELIVERY_DAYS, ret: commerce.RETURN_DAYS, fresh: slug === 'faq' ? freshNow() : '', shop: ['faq', 'about-us'].includes(slug) ? shopNow() : '', stat: t.events_days, rec: t.recordings_days, msg: t.outbox_days, cust: t.inactive_customer_months };
   const fill = (s) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m), body = blog.render(fill(p.body)).replace(/\borders@ceylondusk\.lk\b/g, '<a href="mailto:$&">$&</a>');
-  return withTags(shell(`<main><article class="article"><h1>${esc(p.title)}</h1><div class="body">${body}</div></article></main>`), { title: p.title, tab: `${p.title} · Ceylon Dusk`, desc: fill(p.desc), type: 'website', url: `${origin()}/${slug}`, image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, extra: crumbs(['Shop', '/'], [p.title, '/' + slug]) + (slug === 'faq' ? faqData(body) : '') });
+  return withTags(shell(`<main><article class="article"><h1>${esc(p.title)}</h1><div class="body">${body}</div></article></main>`), { title: p.title, tab: `${p.title} · Ceylon Dusk`, desc: fill(p.desc), type: 'website', url: `${origin()}/${slug}`, image: `${origin()}/share/_shop.jpg?v=${versionOf('link-card-dusk')}`, extra: crumbs(['Shop', '/'], [p.title, '/' + slug]) + (slug === 'faq' ? faqData(body) : '') + (slug === 'about-us' ? storeData() : '') });
 }
 // the same questions and answers a person reads on the page, in the form search engines read
 function faqData(body) {

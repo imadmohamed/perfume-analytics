@@ -1,7 +1,7 @@
 title: About us
 description: Ceylon Dusk is an online perfume shop in Sri Lanka for Arabian and well-known designer perfumes.
 ---
-Ceylon Dusk is an online perfume shop in Sri Lanka. We bring Arabian perfumes and well-known designer perfumes together in one place, with clear prices in rupees.
+Ceylon Dusk (ceylondusk.lk) is an online perfume shop in Sri Lanka. We bring Arabian perfumes and well-known designer perfumes together in one place, with clear prices in rupees. {shop}
 
 ## How we work
 
